@@ -8,15 +8,14 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+/** 표에 쓰는 짧은 날짜: 올해면 '10/21 21:55', 다른 해면 '25/10/21 21:55' */
 export function formatDate(ms: number | null | undefined): string {
   if (!ms) return '-'
-  return new Date(ms).toLocaleString('ko-KR', {
-    year: '2-digit',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  const date = `${p(d.getMonth() + 1)}/${p(d.getDate())}`
+  const year = d.getFullYear() === new Date().getFullYear() ? '' : `${String(d.getFullYear()).slice(2)}/`
+  return `${year}${date} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
 export function formatAmount(n: number | null | undefined): string {
