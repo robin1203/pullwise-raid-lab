@@ -1,0 +1,1598 @@
+{
+ "NOW_MS": 2000000000000,
+ "REGIONS": [
+  {
+   "id": 1,
+   "slug": "us",
+   "compactName": "US",
+   "name": "United States"
+  },
+  {
+   "id": 3,
+   "slug": "kr",
+   "compactName": "KR",
+   "name": "Korea"
+  }
+ ],
+ "KR_SERVERS": [
+  {
+   "id": 100,
+   "name": "서버0",
+   "slug": "server-0"
+  },
+  {
+   "id": 101,
+   "name": "서버1",
+   "slug": "server-1"
+  },
+  {
+   "id": 102,
+   "name": "서버2",
+   "slug": "server-2"
+  },
+  {
+   "id": 103,
+   "name": "서버3",
+   "slug": "server-3"
+  },
+  {
+   "id": 104,
+   "name": "서버4",
+   "slug": "server-4"
+  },
+  {
+   "id": 105,
+   "name": "서버5",
+   "slug": "server-5"
+  },
+  {
+   "id": 106,
+   "name": "서버6",
+   "slug": "server-6"
+  },
+  {
+   "id": 107,
+   "name": "서버7",
+   "slug": "server-7"
+  },
+  {
+   "id": 108,
+   "name": "서버8",
+   "slug": "server-8"
+  },
+  {
+   "id": 109,
+   "name": "서버9",
+   "slug": "server-9"
+  },
+  {
+   "id": 110,
+   "name": "서버10",
+   "slug": "server-10"
+  },
+  {
+   "id": 111,
+   "name": "서버11",
+   "slug": "server-11"
+  },
+  {
+   "id": 112,
+   "name": "서버12",
+   "slug": "server-12"
+  },
+  {
+   "id": 113,
+   "name": "서버13",
+   "slug": "server-13"
+  },
+  {
+   "id": 114,
+   "name": "서버14",
+   "slug": "server-14"
+  },
+  {
+   "id": 115,
+   "name": "서버15",
+   "slug": "server-15"
+  },
+  {
+   "id": 116,
+   "name": "서버16",
+   "slug": "server-16"
+  },
+  {
+   "id": 117,
+   "name": "서버17",
+   "slug": "server-17"
+  },
+  {
+   "id": 118,
+   "name": "서버18",
+   "slug": "server-18"
+  },
+  {
+   "id": 119,
+   "name": "서버19",
+   "slug": "server-19"
+  },
+  {
+   "id": 120,
+   "name": "서버20",
+   "slug": "server-20"
+  },
+  {
+   "id": 121,
+   "name": "서버21",
+   "slug": "server-21"
+  },
+  {
+   "id": 122,
+   "name": "서버22",
+   "slug": "server-22"
+  },
+  {
+   "id": 123,
+   "name": "서버23",
+   "slug": "server-23"
+  },
+  {
+   "id": 124,
+   "name": "서버24",
+   "slug": "server-24"
+  },
+  {
+   "id": 125,
+   "name": "서버25",
+   "slug": "server-25"
+  },
+  {
+   "id": 126,
+   "name": "서버26",
+   "slug": "server-26"
+  },
+  {
+   "id": 127,
+   "name": "서버27",
+   "slug": "server-27"
+  },
+  {
+   "id": 128,
+   "name": "서버28",
+   "slug": "server-28"
+  },
+  {
+   "id": 129,
+   "name": "서버29",
+   "slug": "server-29"
+  },
+  {
+   "id": 130,
+   "name": "서버30",
+   "slug": "server-30"
+  },
+  {
+   "id": 131,
+   "name": "서버31",
+   "slug": "server-31"
+  },
+  {
+   "id": 132,
+   "name": "서버32",
+   "slug": "server-32"
+  },
+  {
+   "id": 133,
+   "name": "서버33",
+   "slug": "server-33"
+  },
+  {
+   "id": 134,
+   "name": "서버34",
+   "slug": "server-34"
+  },
+  {
+   "id": 135,
+   "name": "서버35",
+   "slug": "server-35"
+  },
+  {
+   "id": 136,
+   "name": "서버36",
+   "slug": "server-36"
+  },
+  {
+   "id": 137,
+   "name": "서버37",
+   "slug": "server-37"
+  },
+  {
+   "id": 138,
+   "name": "서버38",
+   "slug": "server-38"
+  },
+  {
+   "id": 139,
+   "name": "서버39",
+   "slug": "server-39"
+  },
+  {
+   "id": 140,
+   "name": "서버40",
+   "slug": "server-40"
+  },
+  {
+   "id": 141,
+   "name": "서버41",
+   "slug": "server-41"
+  },
+  {
+   "id": 142,
+   "name": "서버42",
+   "slug": "server-42"
+  },
+  {
+   "id": 143,
+   "name": "서버43",
+   "slug": "server-43"
+  },
+  {
+   "id": 144,
+   "name": "서버44",
+   "slug": "server-44"
+  },
+  {
+   "id": 145,
+   "name": "서버45",
+   "slug": "server-45"
+  },
+  {
+   "id": 146,
+   "name": "서버46",
+   "slug": "server-46"
+  },
+  {
+   "id": 147,
+   "name": "서버47",
+   "slug": "server-47"
+  },
+  {
+   "id": 148,
+   "name": "서버48",
+   "slug": "server-48"
+  },
+  {
+   "id": 149,
+   "name": "서버49",
+   "slug": "server-49"
+  },
+  {
+   "id": 150,
+   "name": "서버50",
+   "slug": "server-50"
+  },
+  {
+   "id": 151,
+   "name": "서버51",
+   "slug": "server-51"
+  },
+  {
+   "id": 152,
+   "name": "서버52",
+   "slug": "server-52"
+  },
+  {
+   "id": 153,
+   "name": "서버53",
+   "slug": "server-53"
+  },
+  {
+   "id": 154,
+   "name": "서버54",
+   "slug": "server-54"
+  },
+  {
+   "id": 155,
+   "name": "서버55",
+   "slug": "server-55"
+  },
+  {
+   "id": 156,
+   "name": "서버56",
+   "slug": "server-56"
+  },
+  {
+   "id": 157,
+   "name": "서버57",
+   "slug": "server-57"
+  },
+  {
+   "id": 158,
+   "name": "서버58",
+   "slug": "server-58"
+  },
+  {
+   "id": 159,
+   "name": "서버59",
+   "slug": "server-59"
+  },
+  {
+   "id": 160,
+   "name": "서버60",
+   "slug": "server-60"
+  },
+  {
+   "id": 161,
+   "name": "서버61",
+   "slug": "server-61"
+  },
+  {
+   "id": 162,
+   "name": "서버62",
+   "slug": "server-62"
+  },
+  {
+   "id": 163,
+   "name": "서버63",
+   "slug": "server-63"
+  },
+  {
+   "id": 164,
+   "name": "서버64",
+   "slug": "server-64"
+  },
+  {
+   "id": 165,
+   "name": "서버65",
+   "slug": "server-65"
+  },
+  {
+   "id": 166,
+   "name": "서버66",
+   "slug": "server-66"
+  },
+  {
+   "id": 167,
+   "name": "서버67",
+   "slug": "server-67"
+  },
+  {
+   "id": 168,
+   "name": "서버68",
+   "slug": "server-68"
+  },
+  {
+   "id": 169,
+   "name": "서버69",
+   "slug": "server-69"
+  },
+  {
+   "id": 170,
+   "name": "서버70",
+   "slug": "server-70"
+  },
+  {
+   "id": 171,
+   "name": "서버71",
+   "slug": "server-71"
+  },
+  {
+   "id": 172,
+   "name": "서버72",
+   "slug": "server-72"
+  },
+  {
+   "id": 173,
+   "name": "서버73",
+   "slug": "server-73"
+  },
+  {
+   "id": 174,
+   "name": "서버74",
+   "slug": "server-74"
+  },
+  {
+   "id": 175,
+   "name": "서버75",
+   "slug": "server-75"
+  },
+  {
+   "id": 176,
+   "name": "서버76",
+   "slug": "server-76"
+  },
+  {
+   "id": 177,
+   "name": "서버77",
+   "slug": "server-77"
+  },
+  {
+   "id": 178,
+   "name": "서버78",
+   "slug": "server-78"
+  },
+  {
+   "id": 179,
+   "name": "서버79",
+   "slug": "server-79"
+  },
+  {
+   "id": 180,
+   "name": "서버80",
+   "slug": "server-80"
+  },
+  {
+   "id": 181,
+   "name": "서버81",
+   "slug": "server-81"
+  },
+  {
+   "id": 182,
+   "name": "서버82",
+   "slug": "server-82"
+  },
+  {
+   "id": 183,
+   "name": "서버83",
+   "slug": "server-83"
+  },
+  {
+   "id": 184,
+   "name": "서버84",
+   "slug": "server-84"
+  },
+  {
+   "id": 185,
+   "name": "서버85",
+   "slug": "server-85"
+  },
+  {
+   "id": 186,
+   "name": "서버86",
+   "slug": "server-86"
+  },
+  {
+   "id": 187,
+   "name": "서버87",
+   "slug": "server-87"
+  },
+  {
+   "id": 188,
+   "name": "서버88",
+   "slug": "server-88"
+  },
+  {
+   "id": 189,
+   "name": "서버89",
+   "slug": "server-89"
+  },
+  {
+   "id": 190,
+   "name": "서버90",
+   "slug": "server-90"
+  },
+  {
+   "id": 191,
+   "name": "서버91",
+   "slug": "server-91"
+  },
+  {
+   "id": 192,
+   "name": "서버92",
+   "slug": "server-92"
+  },
+  {
+   "id": 193,
+   "name": "서버93",
+   "slug": "server-93"
+  },
+  {
+   "id": 194,
+   "name": "서버94",
+   "slug": "server-94"
+  },
+  {
+   "id": 195,
+   "name": "서버95",
+   "slug": "server-95"
+  },
+  {
+   "id": 196,
+   "name": "서버96",
+   "slug": "server-96"
+  },
+  {
+   "id": 197,
+   "name": "서버97",
+   "slug": "server-97"
+  },
+  {
+   "id": 198,
+   "name": "서버98",
+   "slug": "server-98"
+  },
+  {
+   "id": 199,
+   "name": "서버99",
+   "slug": "server-99"
+  },
+  {
+   "id": 200,
+   "name": "서버100",
+   "slug": "server-100"
+  },
+  {
+   "id": 201,
+   "name": "서버101",
+   "slug": "server-101"
+  },
+  {
+   "id": 202,
+   "name": "서버102",
+   "slug": "server-102"
+  },
+  {
+   "id": 203,
+   "name": "서버103",
+   "slug": "server-103"
+  },
+  {
+   "id": 204,
+   "name": "서버104",
+   "slug": "server-104"
+  },
+  {
+   "id": 205,
+   "name": "서버105",
+   "slug": "server-105"
+  },
+  {
+   "id": 206,
+   "name": "서버106",
+   "slug": "server-106"
+  },
+  {
+   "id": 207,
+   "name": "서버107",
+   "slug": "server-107"
+  },
+  {
+   "id": 208,
+   "name": "서버108",
+   "slug": "server-108"
+  },
+  {
+   "id": 209,
+   "name": "서버109",
+   "slug": "server-109"
+  },
+  {
+   "id": 210,
+   "name": "서버110",
+   "slug": "server-110"
+  },
+  {
+   "id": 211,
+   "name": "서버111",
+   "slug": "server-111"
+  },
+  {
+   "id": 212,
+   "name": "서버112",
+   "slug": "server-112"
+  },
+  {
+   "id": 213,
+   "name": "서버113",
+   "slug": "server-113"
+  },
+  {
+   "id": 214,
+   "name": "서버114",
+   "slug": "server-114"
+  },
+  {
+   "id": 215,
+   "name": "서버115",
+   "slug": "server-115"
+  },
+  {
+   "id": 216,
+   "name": "서버116",
+   "slug": "server-116"
+  },
+  {
+   "id": 217,
+   "name": "서버117",
+   "slug": "server-117"
+  },
+  {
+   "id": 218,
+   "name": "서버118",
+   "slug": "server-118"
+  },
+  {
+   "id": 219,
+   "name": "서버119",
+   "slug": "server-119"
+  }
+ ],
+ "CLASSES": [
+  {
+   "id": 12,
+   "name": "Demon Hunter",
+   "slug": "DemonHunter",
+   "specs": [
+    {
+     "id": 1,
+     "name": "Havoc",
+     "slug": "Havoc"
+    },
+    {
+     "id": 2,
+     "name": "Vengeance",
+     "slug": "Vengeance"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Hunter",
+   "slug": "Hunter",
+   "specs": [
+    {
+     "id": 1,
+     "name": "Beast Mastery",
+     "slug": "BeastMastery"
+    }
+   ]
+  }
+ ],
+ "EXPANSIONS": [
+  {
+   "id": 5,
+   "name": "Old"
+  },
+  {
+   "id": 7,
+   "name": "New"
+  }
+ ],
+ "ZONES": [
+  {
+   "id": 50,
+   "name": "Test Raid",
+   "frozen": false,
+   "brackets": {
+    "type": "Item Level",
+    "min": 600,
+    "max": 700,
+    "bucket": 5
+   },
+   "difficulties": [
+    {
+     "id": 4,
+     "name": "Heroic",
+     "sizes": [
+      20
+     ]
+    },
+    {
+     "id": 5,
+     "name": "Mythic",
+     "sizes": [
+      20
+     ]
+    }
+   ],
+   "encounters": [
+    {
+     "id": 3001,
+     "name": "Boss One"
+    },
+    {
+     "id": 3002,
+     "name": "Boss Two"
+    }
+   ],
+   "partitions": [
+    {
+     "id": 1,
+     "name": "Main",
+     "compactName": "M",
+     "default": true
+    }
+   ]
+  },
+  {
+   "id": 51,
+   "name": "Mythic+ Season",
+   "frozen": false,
+   "brackets": {
+    "type": "Keystone Level",
+    "min": 2,
+    "max": 30,
+    "bucket": 1
+   },
+   "difficulties": [
+    {
+     "id": 10,
+     "name": "Dungeon",
+     "sizes": [
+      5
+     ]
+    }
+   ],
+   "encounters": [
+    {
+     "id": 12001,
+     "name": "Dungeon A"
+    }
+   ],
+   "partitions": []
+  }
+ ],
+ "CHARACTERS": {
+  "server-7": {
+   "id": 9007,
+   "name": "민트포도팩",
+   "level": 90,
+   "classID": 12,
+   "hidden": false,
+   "server": {
+    "name": "서버7",
+    "slug": "server-7"
+   }
+  },
+  "server-55": {
+   "id": 9055,
+   "name": "민트포도팩",
+   "level": 80,
+   "classID": 3,
+   "hidden": false,
+   "server": {
+    "name": "서버55",
+    "slug": "server-55"
+   }
+  },
+  "server-119": {
+   "id": 9119,
+   "name": "민트포도팩",
+   "level": 90,
+   "classID": 12,
+   "hidden": false,
+   "server": {
+    "name": "서버119",
+    "slug": "server-119"
+   }
+  }
+ },
+ "KILLS_BY_ENCOUNTER": {
+  "3001": [
+   {
+    "amount": 1000,
+    "bestSpec": "Havoc",
+    "bracketData": 650,
+    "class": 12,
+    "duration": 300000,
+    "historicalPercent": 50,
+    "lockedIn": true,
+    "rankPercent": 77.5,
+    "report": {
+     "code": "AAA",
+     "fightID": 1,
+     "startTime": 1999827199000
+    },
+    "spec": "Havoc",
+    "startTime": 1999827200000,
+    "todayPercent": 60
+   },
+   {
+    "amount": 900,
+    "bestSpec": "Havoc",
+    "bracketData": 640,
+    "class": 12,
+    "duration": 320000,
+    "historicalPercent": 50,
+    "lockedIn": true,
+    "rankPercent": 77.5,
+    "report": {
+     "code": "BBB",
+     "fightID": 5,
+     "startTime": 1998271999000
+    },
+    "spec": "Havoc",
+    "startTime": 1998272000000,
+    "todayPercent": 60
+   }
+  ],
+  "3002": [
+   {
+    "amount": 1100,
+    "bestSpec": "Havoc",
+    "bracketData": 655,
+    "class": 12,
+    "duration": 400000,
+    "historicalPercent": 50,
+    "lockedIn": true,
+    "rankPercent": 77.5,
+    "report": {
+     "code": "CCC",
+     "fightID": 9,
+     "startTime": 1999913599000
+    },
+    "spec": "Havoc",
+    "startTime": 1999913600000,
+    "todayPercent": 60
+   }
+  ],
+  "12001": [
+   {
+    "amount": 500,
+    "bestSpec": "Havoc",
+    "bracketData": 12,
+    "class": 12,
+    "duration": 1500000,
+    "historicalPercent": 50,
+    "lockedIn": true,
+    "rankPercent": 77.5,
+    "report": {
+     "code": "DDD",
+     "fightID": 2,
+     "startTime": 1999740799000
+    },
+    "spec": "Havoc",
+    "startTime": 1999740800000,
+    "todayPercent": 60
+   }
+  ]
+ },
+ "RANKING_PAGES": {
+  "1": [
+   {
+    "amount": 2000,
+    "bracketData": 670,
+    "class": "DemonHunter",
+    "duration": 250000,
+    "guild": {
+     "faction": 1,
+     "id": 1,
+     "name": "G"
+    },
+    "hardModeLevel": 0,
+    "name": "Top",
+    "report": {
+     "code": "R1",
+     "fightID": 3,
+     "startTime": 1
+    },
+    "server": {
+     "id": 1,
+     "name": "Azshara",
+     "region": "KR"
+    },
+    "spec": "Havoc",
+    "startTime": 2
+   },
+   {
+    "amount": 1500,
+    "bracketData": 651,
+    "class": "DemonHunter",
+    "duration": 310000,
+    "guild": {
+     "faction": 1,
+     "id": 1,
+     "name": "G"
+    },
+    "hardModeLevel": 0,
+    "name": "Close",
+    "report": {
+     "code": "R2",
+     "fightID": 3,
+     "startTime": 1
+    },
+    "server": {
+     "id": 1,
+     "name": "Hyjal",
+     "region": "KR"
+    },
+    "spec": "Havoc",
+    "startTime": 2
+   }
+  ],
+  "2": [
+   {
+    "amount": 800,
+    "bracketData": 640,
+    "class": "DemonHunter",
+    "duration": 600000,
+    "guild": {
+     "faction": 1,
+     "id": 1,
+     "name": "G"
+    },
+    "hardModeLevel": 0,
+    "name": "Slow",
+    "report": {
+     "code": "R3",
+     "fightID": 3,
+     "startTime": 1
+    },
+    "server": {
+     "id": 1,
+     "name": "Durotan",
+     "region": "KR"
+    },
+    "spec": "Havoc",
+    "startTime": 2
+   }
+  ]
+ },
+ "FIGHT_START": 100000,
+ "OVERVIEW": {
+  "reportData": {
+   "report": {
+    "code": "AbCdEf123456",
+    "title": "Test Raid",
+    "startTime": 1790000000000,
+    "region": {
+     "compactName": "KR"
+    },
+    "masterData": {
+     "lang": "kr",
+     "abilities": [
+      {
+       "gameID": 1,
+       "name": "Melee",
+       "type": "1"
+      },
+      {
+       "gameID": 198013,
+       "name": "안광",
+       "type": "2"
+      },
+      {
+       "gameID": 188499,
+       "name": "칼춤",
+       "type": "1"
+      },
+      {
+       "gameID": 900001,
+       "name": "보스 일격",
+       "type": "1"
+      }
+     ],
+     "actors": [
+      {
+       "id": 15,
+       "name": "민트포도팩",
+       "server": "아즈샤라",
+       "type": "Player",
+       "subType": "DemonHunter",
+       "petOwner": null,
+       "gameID": 1
+      },
+      {
+       "id": 16,
+       "name": "민트포도팩",
+       "server": "하이잘",
+       "type": "Player",
+       "subType": "Hunter",
+       "petOwner": null,
+       "gameID": 2
+      },
+      {
+       "id": 67,
+       "name": "보스",
+       "server": null,
+       "type": "NPC",
+       "subType": "Boss",
+       "petOwner": null,
+       "gameID": 3
+      },
+      {
+       "id": 70,
+       "name": "졸개",
+       "server": null,
+       "type": "NPC",
+       "subType": "NPC",
+       "petOwner": null,
+       "gameID": 4
+      }
+     ]
+    },
+    "fights": [
+     {
+      "id": 6,
+      "name": "테스트 보스",
+      "encounterID": 3470,
+      "difficulty": 5,
+      "kill": true,
+      "startTime": 100000,
+      "endTime": 220000,
+      "averageItemLevel": 326.8,
+      "size": 20,
+      "bossPercentage": 0.02,
+      "keystoneLevel": null,
+      "keystoneAffixes": null,
+      "keystoneTime": null,
+      "friendlyPlayers": [
+       15,
+       16
+      ],
+      "friendlySpecs": [
+       "Havoc",
+       "Holy"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "PLAYER": {
+  "reportData": {
+   "report": {
+    "fights": [
+     {
+      "talentImportCode": "CEkAAAA"
+     }
+    ],
+    "damage": {
+     "data": {
+      "entries": [
+       {
+        "name": "칼춤",
+        "guid": 188499,
+        "total": 3000,
+        "hitCount": 10,
+        "tickCount": 0
+       },
+       {
+        "name": "맹독송곳니",
+        "guid": 1291718,
+        "total": 1000,
+        "composite": true,
+        "hitCount": 0,
+        "tickCount": 5
+       },
+       {
+        "name": "전투검술",
+        "guid": 444810,
+        "total": 0,
+        "hitCount": 0,
+        "tickCount": 0
+       }
+      ]
+     }
+    },
+    "healing": {
+     "data": {
+      "entries": [
+       {
+        "name": "생명석",
+        "guid": 6262,
+        "total": 500,
+        "overheal": 10
+       }
+      ]
+     }
+    },
+    "buffs": {
+     "data": {
+      "auras": [
+       {
+        "name": "탈태",
+        "guid": 162264,
+        "totalUptime": 30000,
+        "totalUses": 2,
+        "bands": [
+         {
+          "startTime": 105000,
+          "endTime": 120000
+         },
+         {
+          "startTime": 160000,
+          "endTime": 175000
+         }
+        ]
+       },
+       {
+        "name": "야생의 징표",
+        "guid": 1126,
+        "totalUptime": 120000,
+        "totalUses": 1,
+        "abilityIcon": "spell_nature_regeneration.jpg",
+        "bands": [
+         {
+          "startTime": 100000,
+          "endTime": 220000
+         }
+        ]
+       },
+       {
+        "name": "무너진 태양의 영약",
+        "guid": 1235111,
+        "totalUptime": 120000,
+        "totalUses": 1,
+        "abilityIcon": "inv_12_profession_alchemy_flask_sindoreipotion_red--.jpg",
+        "bands": [
+         {
+          "startTime": 100000,
+          "endTime": 220000
+         }
+        ]
+       },
+       {
+        "name": "피의 욕망",
+        "guid": 2825,
+        "totalUptime": 40000,
+        "totalUses": 1,
+        "abilityIcon": "spell_nature_bloodlust.jpg",
+        "bands": [
+         {
+          "startTime": 107000,
+          "endTime": 147000
+         }
+        ]
+       },
+       {
+        "name": "무모함의 물약",
+        "guid": 1236994,
+        "totalUptime": 50000,
+        "totalUses": 2,
+        "abilityIcon": "inv_12_profession_alchemy_voidpotion_red.jpg",
+        "bands": [
+         {
+          "startTime": 100000,
+          "endTime": 120000
+         },
+         {
+          "startTime": 190000,
+          "endTime": 220000
+         }
+        ]
+       },
+       {
+        "name": "소생",
+        "guid": 139,
+        "totalUptime": 30000,
+        "totalUses": 3,
+        "abilityIcon": "spell_holy_renew.jpg",
+        "bands": [
+         {
+          "startTime": 130000,
+          "endTime": 160000
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "deaths": {
+     "data": {
+      "entries": [
+       {
+        "name": "민트포도팩",
+        "id": 15,
+        "timestamp": 190000,
+        "damage": {
+         "abilities": [
+          {
+           "guid": 900001,
+           "name": "보스 일격",
+           "total": 5000
+          }
+         ]
+        }
+       },
+       {
+        "name": "다른사람",
+        "id": 28,
+        "timestamp": 150000,
+        "damage": {
+         "abilities": []
+        }
+       }
+      ]
+     }
+    },
+    "players": {
+     "data": {
+      "playerDetails": {
+       "dps": [
+        {
+         "name": "민트포도팩",
+         "id": 15,
+         "specs": [
+          {
+           "spec": "Havoc"
+          }
+         ],
+         "minItemLevel": 327,
+         "maxItemLevel": 327,
+         "potionUse": 2,
+         "healthstoneUse": 1,
+         "combatantInfo": {
+          "stats": {
+           "Agility": {
+            "min": 2467,
+            "max": 2467
+           }
+          },
+          "gear": [
+           {
+            "id": 271537,
+            "slot": 0,
+            "name": "투구",
+            "itemLevel": 321,
+            "permanentEnchantName": "투구 마부"
+           }
+          ]
+         }
+        }
+       ],
+       "healers": []
+      }
+     }
+    }
+   }
+  }
+ },
+ "CASTS": [
+  {
+   "timestamp": 101000,
+   "type": "begincast",
+   "sourceID": 15,
+   "abilityGameID": 198013
+  },
+  {
+   "timestamp": 102000,
+   "type": "cast",
+   "sourceID": 15,
+   "abilityGameID": 198013
+  },
+  {
+   "timestamp": 102100,
+   "type": "cast",
+   "sourceID": 15,
+   "abilityGameID": 393035,
+   "fake": true
+  },
+  {
+   "timestamp": 103000,
+   "type": "cast",
+   "sourceID": 15,
+   "abilityGameID": 188499
+  },
+  {
+   "timestamp": 104000,
+   "type": "cast",
+   "sourceID": 15,
+   "abilityGameID": 188499
+  }
+ ],
+ "ENEMY_CASTS": [
+  {
+   "timestamp": 110000,
+   "type": "cast",
+   "sourceID": 67,
+   "abilityGameID": 900001
+  },
+  {
+   "timestamp": 110020,
+   "type": "cast",
+   "sourceID": 67,
+   "abilityGameID": 900001
+  },
+  {
+   "timestamp": 110040,
+   "type": "cast",
+   "sourceID": 67,
+   "abilityGameID": 900001
+  },
+  {
+   "timestamp": 111000,
+   "type": "cast",
+   "sourceID": 70,
+   "abilityGameID": 900002
+  }
+ ],
+ "BUFF_EVENTS": [
+  {
+   "timestamp": 105000,
+   "type": "applybuff",
+   "sourceID": 15,
+   "targetID": 15,
+   "abilityGameID": 162264
+  },
+  {
+   "timestamp": 107000,
+   "type": "applybuff",
+   "sourceID": 30,
+   "targetID": 15,
+   "abilityGameID": 2825
+  },
+  {
+   "timestamp": 120000,
+   "type": "removebuff",
+   "sourceID": 15,
+   "targetID": 15,
+   "abilityGameID": 1236994
+  },
+  {
+   "timestamp": 130000,
+   "type": "applybuff",
+   "sourceID": 28,
+   "targetID": 15,
+   "abilityGameID": 139
+  }
+ ],
+ "RECENT": {
+  "characterData": {
+   "character": {
+    "recentReports": {
+     "data": [
+      {
+       "code": "NewReport0001"
+      }
+     ]
+    }
+   }
+  }
+ },
+ "NEW_REPORT_PLAYERS": {
+  "reportData": {
+   "report": {
+    "masterData": {
+     "actors": [
+      {
+       "id": 3,
+       "name": "새이름",
+       "server": "아즈샤라",
+       "gameID": 1
+      }
+     ]
+    }
+   }
+  }
+ },
+ "ENGLISH": {
+  "reportData": {
+   "report": {
+    "masterData": {
+     "abilities": [
+      {
+       "gameID": 198013,
+       "name": "Eye Beam"
+      },
+      {
+       "gameID": 32182,
+       "name": "Heroism"
+      }
+     ]
+    },
+    "players": {
+     "data": {
+      "playerDetails": {
+       "dps": [
+        {
+         "id": 15,
+         "combatantInfo": {
+          "gear": [
+           {
+            "id": 271537,
+            "slot": 0,
+            "name": "Relentless Stare",
+            "permanentEnchantName": "Enchant Helm"
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ },
+ "ROSTER_DAMAGE": {
+  "reportData": {
+   "report": {
+    "masterData": {
+     "actors": [
+      {
+       "id": 15,
+       "name": "민트포도팩",
+       "server": "아즈샤라",
+       "subType": "DemonHunter",
+       "gameID": 1
+      },
+      {
+       "id": 16,
+       "name": "사냥꾼",
+       "server": "하이잘",
+       "subType": "Hunter",
+       "gameID": 2
+      },
+      {
+       "id": 20,
+       "name": "같은특성",
+       "server": "듀로탄",
+       "subType": "DemonHunter",
+       "gameID": 5
+      },
+      {
+       "id": 21,
+       "name": "탱커악사",
+       "server": "아즈샤라",
+       "subType": "DemonHunter",
+       "gameID": 6
+      },
+      {
+       "id": 22,
+       "name": "명단에만",
+       "server": "아즈샤라",
+       "subType": "DemonHunter",
+       "gameID": 7
+      }
+     ]
+    },
+    "fights": [
+     {
+      "id": 6,
+      "encounterID": 3470,
+      "startTime": 100000,
+      "endTime": 220000,
+      "friendlyPlayers": [
+       15,
+       16,
+       20,
+       21,
+       22
+      ],
+      "friendlySpecs": [
+       "Havoc",
+       "BeastMastery",
+       "Havoc",
+       "Vengeance",
+       null
+      ],
+      "friendlyItemLevels": [
+       327,
+       325,
+       330,
+       320,
+       0
+      ]
+     }
+    ],
+    "totals": {
+     "data": {
+      "entries": [
+       {
+        "id": 15,
+        "name": "",
+        "icon": "DemonHunter-Havoc",
+        "total": 1200000,
+        "itemLevel": 321
+       },
+       {
+        "id": 16,
+        "name": "",
+        "icon": "Hunter-BeastMastery",
+        "total": 900000,
+        "itemLevel": 321
+       },
+       {
+        "id": 20,
+        "name": "",
+        "icon": "DemonHunter-Havoc",
+        "total": 2400000,
+        "itemLevel": 321
+       },
+       {
+        "id": 21,
+        "name": "",
+        "icon": "DemonHunter-Vengeance",
+        "total": 600000,
+        "itemLevel": 321
+       },
+       {
+        "id": 22,
+        "icon": "DemonHunter-Havoc",
+        "total": 0,
+        "itemLevel": 322
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "ROSTER_HEALING": {
+  "reportData": {
+   "report": {
+    "masterData": {
+     "actors": [
+      {
+       "id": 15,
+       "name": "민트포도팩",
+       "server": "아즈샤라",
+       "subType": "DemonHunter",
+       "gameID": 1
+      },
+      {
+       "id": 16,
+       "name": "사냥꾼",
+       "server": "하이잘",
+       "subType": "Hunter",
+       "gameID": 2
+      },
+      {
+       "id": 20,
+       "name": "같은특성",
+       "server": "듀로탄",
+       "subType": "DemonHunter",
+       "gameID": 5
+      },
+      {
+       "id": 21,
+       "name": "탱커악사",
+       "server": "아즈샤라",
+       "subType": "DemonHunter",
+       "gameID": 6
+      },
+      {
+       "id": 22,
+       "name": "명단에만",
+       "server": "아즈샤라",
+       "subType": "DemonHunter",
+       "gameID": 7
+      }
+     ]
+    },
+    "fights": [
+     {
+      "id": 6,
+      "encounterID": 3470,
+      "startTime": 100000,
+      "endTime": 220000,
+      "friendlyPlayers": [
+       15,
+       16,
+       20,
+       21,
+       22
+      ],
+      "friendlySpecs": [
+       "Havoc",
+       "BeastMastery",
+       "Havoc",
+       "Vengeance",
+       null
+      ],
+      "friendlyItemLevels": [
+       327,
+       325,
+       330,
+       320,
+       0
+      ]
+     }
+    ],
+    "totals": {
+     "data": {
+      "entries": [
+       {
+        "id": 20,
+        "name": "",
+        "icon": "DemonHunter-Havoc",
+        "total": 12000,
+        "itemLevel": 321
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}

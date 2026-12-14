@@ -69,3 +69,5 @@ button.secondary { background: none; color: var(--text); border: 1px solid var(-
 details { margin-top: 10px; }
 summary { cursor: pointer; color: var(--muted); }
 pre.preview { max-height: 420px; overflow: auto; background: #0f1218; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-size: 12px; white-space: pre-wrap; }
+button.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; }
+.login p { max-width: 640px; }

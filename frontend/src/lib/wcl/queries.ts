@@ -1,0 +1,249 @@
+/**
+ * Warcraft Logs API v2 GraphQL 쿼리.
+ *
+ * 필드·인자 이름은 RPGLogs 공식 SDK(@rpglogs/api-sdk 2.0.1)의 schema.json 기준이다.
+ * queries.test.ts 가 모든 쿼리를 그 스키마로 검증한다.
+ */
+
+export const REGIONS = `
+query Regions {
+  worldData {
+    regions { id slug compactName name }
+  }
+}
+`
+
+export const REGION_SERVERS = `
+query RegionServers($regionId: Int!, $page: Int) {
+  worldData {
+    region(id: $regionId) {
+      servers(limit: 100, page: $page) {
+        has_more_pages
+        data { id name slug }
+      }
+    }
+  }
+}
+`
+
+export const CLASSES = `
+query Classes {
+  gameData {
+    classes { id name slug specs { id name slug } }
+  }
+}
+`
+
+export const EXPANSIONS = `
+query Expansions {
+  worldData {
+    expansions { id name }
+  }
+}
+`
+
+export const EXPANSION_ZONES = `
+query ExpansionZones($expansionId: Int!) {
+  worldData {
+    zones(expansion_id: $expansionId) {
+      id
+      name
+      frozen
+      brackets { type min max bucket }
+      difficulties { id name sizes }
+      encounters { id name }
+      partitions { id name compactName default }
+    }
+  }
+}
+`
+
+export const ENCOUNTER_CHARACTER_RANKINGS = `
+query EncounterCharacterRankings(
+  $encounterId: Int!,
+  $difficulty: Int,
+  $metric: CharacterRankingMetricType,
+  $className: String,
+  $specName: String,
+  $serverRegion: String,
+  $partition: Int,
+  $page: Int
+) {
+  worldData {
+    encounter(id: $encounterId) {
+      id
+      name
+      characterRankings(
+        difficulty: $difficulty,
+        metric: $metric,
+        className: $className,
+        specName: $specName,
+        serverRegion: $serverRegion,
+        partition: $partition,
+        page: $page
+      )
+    }
+  }
+}
+`
+
+export const RATE_LIMIT = `
+query RateLimit {
+  rateLimitData { limitPerHour pointsSpentThisHour pointsResetIn }
+}
+`
+
+export const REPORT_OVERVIEW = `
+query ReportOverview($code: String!, $fightId: Int!) {
+  reportData {
+    report(code: $code) {
+      code
+      title
+      startTime
+      region { compactName }
+      masterData(translate: false) {
+        lang
+        abilities { gameID name type }
+        actors { id name server type subType petOwner gameID }
+      }
+      fights(fightIDs: [$fightId], translate: false) {
+        id
+        name
+        encounterID
+        difficulty
+        kill
+        startTime
+        endTime
+        averageItemLevel
+        size
+        bossPercentage
+        keystoneLevel
+        keystoneAffixes
+        keystoneTime
+        friendlyPlayers
+        friendlySpecs
+      }
+    }
+  }
+}
+`
+
+export const REPORT_PLAYER = `
+query ReportPlayer($code: String!, $fightId: Int!, $actorId: Int!, $start: Float, $end: Float) {
+  reportData {
+    report(code: $code) {
+      fights(fightIDs: [$fightId]) { talentImportCode(actorID: $actorId) }
+      damage: table(fightIDs: [$fightId], sourceID: $actorId, dataType: DamageDone,
+                    startTime: $start, endTime: $end, translate: false)
+      healing: table(fightIDs: [$fightId], sourceID: $actorId, dataType: Healing,
+                     startTime: $start, endTime: $end, translate: false)
+      buffs: table(fightIDs: [$fightId], sourceID: $actorId, dataType: Buffs,
+                   startTime: $start, endTime: $end, translate: false)
+      deaths: table(fightIDs: [$fightId], dataType: Deaths,
+                    startTime: $start, endTime: $end, translate: false)
+      players: playerDetails(fightIDs: [$fightId], startTime: $start, endTime: $end,
+                             includeCombatantInfo: true, translate: false)
+    }
+  }
+}
+`
+
+export const REPORT_EVENTS = `
+query ReportEvents(
+  $code: String!,
+  $fightId: Int!,
+  $start: Float,
+  $end: Float,
+  $dataType: EventDataType,
+  $sourceId: Int,
+  $hostility: HostilityType
+) {
+  reportData {
+    report(code: $code) {
+      events(fightIDs: [$fightId], dataType: $dataType, sourceID: $sourceId,
+             hostilityType: $hostility, startTime: $start, endTime: $end,
+             limit: 10000, translate: false) {
+        nextPageTimestamp
+        data
+      }
+    }
+  }
+}
+`
+
+export const CHARACTER_RECENT_REPORTS = `
+query CharacterRecentReports($characterId: Int!) {
+  characterData {
+    character(id: $characterId) {
+      recentReports(limit: 5) { data { code } }
+    }
+  }
+}
+`
+
+export const REPORT_PLAYERS = `
+query ReportPlayers($code: String!) {
+  reportData {
+    report(code: $code) {
+      masterData(translate: false) { actors(type: "Player") { id name server gameID } }
+    }
+  }
+}
+`
+
+export const REPORT_FIGHT_ROSTER = `
+query ReportFightRoster($code: String!, $fightId: Int!, $dataType: TableDataType!) {
+  reportData {
+    report(code: $code) {
+      masterData(translate: false) { actors(type: "Player") { id name server subType gameID } }
+      fights(fightIDs: [$fightId], translate: false) {
+        id
+        encounterID
+        startTime
+        endTime
+        friendlyPlayers
+        friendlySpecs
+        friendlyItemLevels
+      }
+      totals: table(fightIDs: [$fightId], dataType: $dataType, translate: false)
+    }
+  }
+}
+`
+
+export const REPORT_ENGLISH_NAMES = `
+query ReportEnglishNames($code: String!, $fightId: Int!, $start: Float, $end: Float) {
+  reportData {
+    report(code: $code) {
+      masterData(translate: true) { abilities { gameID name } }
+      players: playerDetails(fightIDs: [$fightId], startTime: $start, endTime: $end,
+                             includeCombatantInfo: true, translate: true)
+    }
+  }
+}
+`
+
+const CHARACTER_FIELDS = 'id name level classID hidden server { name slug }'
+
+/** 이름 하나를 여러 서버에서 한 번에 찾는 쿼리 (서버마다 별칭 c0, c1, ...). */
+export function characterSearch(serverCount: number): string {
+  const idx = [...Array(serverCount).keys()]
+  const varDefs = idx.map((i) => `$s${i}: String!`).join(' ')
+  const fields = idx
+    .map((i) => `    c${i}: character(name: $name, serverSlug: $s${i}, serverRegion: $region) { ${CHARACTER_FIELDS} }`)
+    .join('\n')
+  return `query CharacterSearch($name: String!, $region: String!, ${varDefs}) {\n  characterData {\n${fields}\n  }\n}\n`
+}
+
+/** 한 캐릭터의 여러 보스(또는 던전) 랭킹 기록을 한 번에 가져온다 (별칭 e0, e1, ...). */
+export function characterEncounterRankings(encounterCount: number): string {
+  const idx = [...Array(encounterCount).keys()]
+  const varDefs = idx.map((i) => `$e${i}: Int!`).join(' ')
+  const fields = idx
+    .map((i) => `      e${i}: encounterRankings(encounterID: $e${i}, difficulty: $difficulty, metric: $metric, partition: $partition)`)
+    .join('\n')
+  return (
+    'query CharacterKills($characterId: Int!, $difficulty: Int, $metric: CharacterRankingMetricType, $partition: Int, ' +
+    `${varDefs}) {\n  characterData {\n    character(id: $characterId) {\n      ${CHARACTER_FIELDS}\n${fields}\n    }\n  }\n}\n`
+  )
+}

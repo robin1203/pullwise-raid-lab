@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest'
+import { alignPairs, exportFilename, render } from '../src/lib/export/markdown'
+import { fmtTime, safeFilename } from '../src/lib/export/format'
+import { findPlayer, loadLog } from '../src/lib/services/reportLog'
+import { WclError } from '../src/lib/wcl/client'
+import { FakeWcl, fx } from './fakeWcl'
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const load = (fake = new FakeWcl()) => loadLog(fake.client(), 'AbCdEf123456', 6, '민트포도팩', '아즈샤라')
+
+describe('로그 불러오기', () => {
+  it('필요한 값만 정리한다', async () => {
+    const b: any = await load()
+    expect(b.player.spec).toBe('Havoc')
+    expect(b.player.talentImportCode).toBe('CEkAAAA')
+    expect(b.fight.durationMs).toBe(120_000)
+    // begincast 와 fake 시전은 빼고, 두 페이지를 이어 붙인다
+    expect(b.casts.map((c: any) => [c.t, c.id])).toEqual([[2000, 198013], [3000, 188499], [4000, 188499]])
+    expect(b.bossCasts[0]).toEqual({ t: 10_000, id: 900001, source: '보스', sourceGameId: 3 })
+    expect(b.bossCasts).toHaveLength(3)
+    expect(b.deaths).toEqual([{ t: 90_000, abilities: [{ id: 900001, name: '보스 일격', total: 5000 }] }])
+    const buffs = Object.fromEntries(b.buffs.map((a: any) => [a.id, a]))
+    expect(buffs[162264].bands).toEqual([[5000, 20000], [60000, 75000]])
+    expect(buffs[162264].origin).toBe('self')
+    expect(buffs[1236994].origin).toBe('self')
+    expect(buffs[2825].origin).toBe('external')
+    expect(buffs[139].origin).toBe('external')
+    expect(buffs[1126].origin).toBe('unknown')
+    expect(b.player.gear[0].id).toBe(271537)
+    expect(b.abilityNamesEn).toEqual({}) // 한국어 로그는 영어 이름을 받지 않는다
+    expect(b.abilityNames[1291718]).toBe('맹독송곳니')
+  })
+
+  it('서버로 같은 이름을 구분한다', () => {
+    const actors = fx.OVERVIEW.reportData.report.masterData.actors
+    expect(findPlayer(actors, '민트포도팩', '하이잘')!.id).toBe(16)
+    expect(findPlayer(actors, '민트포도팩', '아즈 샤라')!.id).toBe(15)
+  })
+
+  it('이름을 바꾼 캐릭터도 GUID 로 찾는다', async () => {
+    const b: any = await loadLog(new FakeWcl().client(), 'AbCdEf123456', 6, '새이름', '아즈샤라', 9007)
+    expect(b.player.name).toBe('새이름')
+    expect(b.player.nameInReport).toBe('민트포도팩')
+    const md = render([{ role: 'A', meta: {}, bundle: b }], 'dps', ['skills'])
+    expect(md).toContain('새이름-아즈샤라 (로그 속 예전 이름: 민트포도팩)')
+  })
+
+  it('없는 캐릭터', async () => {
+    const p = loadLog(new FakeWcl().client(), 'AbCdEf123456', 6, '없는사람', null)
+    await expect(p).rejects.toBeInstanceOf(WclError)
+    await expect(p).rejects.toThrow('찾지 못했습니다')
+  })
+
+  it('한국어가 아닌 로그는 영어 이름을 받는다', async () => {
+    const fake = new FakeWcl()
+    const ov = structuredClone(fx.OVERVIEW) as any
+    ov.reportData.report.masterData.lang = 'cn'
+    fake.overrides.ReportOverview = ov
+    const cn: any = await load(fake)
+    expect(cn.abilityNamesEn[198013]).toBe('Eye Beam')
+    expect(cn.player.gear[0].nameEn).toBe('Relentless Stare')
+    expect(cn.player.gear[0].enchant).toBe('Enchant Helm')
+    const md = render([{ role: 'A', meta: {}, bundle: cn }], 'dps', ['casts', 'gear'])
+    expect(md).toContain('0:02.0,Eye Beam,198013')
+    expect(md).toContain('| 머리 | Relentless Stare | 271537 |')
+  })
+})
+
+describe('Markdown', () => {
+  it('섹션별 내용', async () => {
+    const b = await load()
+    const logs = [{ role: 'A', meta: { amount: 33.3, rankPercent: 62.2 }, bundle: b }]
+    const md = render(logs, 'dps')
+    expect(md).toContain('# Pullwise 분석 자료: 테스트 보스 (신화)')
+    expect(md).toContain('| DPS | 33 |')
+    expect(md).toContain('| 칼춤 | 188499 | 2 | 1.00 | 3,000 | 75.0% | - | - |')
+    expect(md).not.toContain('전투검술')
+    expect(md).toContain('- 탈태 (162264): 0:05.0~0:20.0, 1:00.0~1:15.0')
+    expect(md).not.toContain('야생의 징표 (1126)')
+    expect(md).toContain('- 상시 버프: 야생의 징표, 무너진 태양의 영약')
+    expect(md).not.toContain('소생')
+    expect(md).toContain('- 피의 욕망 (2825) [외부]: 0:07.0~0:47.0')
+    expect(md).toContain('| 블러드 (공대 조건) | 0:07.0 피의 욕망 |')
+    expect(md).toContain('| 물약 | 0:00.0(전투 전), 1:30.0 |')
+    expect(md).toContain('| 분당 전체 시전 (APM) | 1.5 |')
+    expect(md).toContain('| 칼춤 | 188499 | 2 | 0:01.0 | 0:03.0, 0:04.0 |')
+    expect(md).toContain('- 1:30.0: 보스 일격 5,000')
+    expect(md).toContain('0:02.0,안광,198013')
+    expect(md).toContain('0:10.0,보스,보스 일격,900001,3')
+
+    const only = render(logs, 'dps', ['skills'])
+    expect(only).toContain('### 스킬별 요약')
+    expect(only).not.toContain('### 전체 시전 순서')
+    expect(only).not.toContain('보스 시전')
+    expect(exportFilename(logs)).toBe('pullwise_boss3470_A-AbCdEf12-6.md')
+  })
+
+  it('영어 로그의 스킬도 한국어 이름으로', async () => {
+    const a: any = await load()
+    const b = { ...a, report: { ...a.report, lang: 'en' }, abilityNames: { 198013: 'Eye Beam', 188499: 'Blade Dance' } }
+    const md = render([{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }], 'dps')
+    expect(md).not.toContain('Eye Beam')
+    expect(md).not.toContain('Blade Dance')
+  })
+
+  it('보스 시전의 NPC 이름도 한국어로', async () => {
+    const a: any = await load()
+    const b = {
+      ...a,
+      report: { ...a.report, lang: 'cn', code: 'OtherReport01' },
+      npcNames: { 3: '首领' },
+      bossCasts: [{ t: 1000, id: 900001, source: '首领', sourceGameId: 3 }],
+    }
+    const md = render([{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }], 'dps', ['boss'])
+    expect(md).not.toContain('首领')
+    expect(md).toContain('0:01.0,보스,보스 일격,900001,1')
+  })
+
+  it('같은 전투면 보스 시전은 한 번만', async () => {
+    const a = await load()
+    const md = render([{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: a }], 'dps', ['boss'])
+    expect(md).toContain('**같은 전투(같은 풀)**')
+    expect(md.split('의 보스 시전').length - 1).toBe(1)
+    expect(md).toContain('A·B 공통 전투의 보스 시전')
+  })
+
+  it('A·B 나란히 비교', async () => {
+    const a: any = await load()
+    const b = {
+      ...a,
+      report: { ...a.report, code: 'OtherReport01', lang: 'en' },
+      fight: { ...a.fight, durationMs: 60_000 },
+      player: { ...a.player, talentImportCode: 'OTHER', stats: { Agility: 2500 } },
+    }
+    const md = render([{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }], 'dps')
+    expect(md).toContain('## A·B 나란히 비교')
+    expect(md).toContain('| 칼춤 | 188499 | 1.00 | 2.00 | 25 | 50 | +25 | 75.0% | 75.0% |')
+    expect(md).toContain('| **합계** | - | 1.5 | 3.0 | 33 | 67 | +33 | 100% | 100% |')
+    expect(md).toContain('| 칼춤 | 188499 | 2 | 2 | 0:01.0 | 0:01.0 | 0:03.0, 0:04.0 | 0:03.0, 0:04.0 |')
+    expect(md).toContain('| 탈태 | 162264 | 25.0% | 50.0% | +25.0%p | 2 | 2 |')
+    expect(md).toContain('| 머리 | 투구 (321, 투구 마부) | 투구 (321, 투구 마부) | 같음 |')
+    expect(md).toContain('| Agility | 2,467 | 2,500 | +33 |')
+    expect(md).toContain('| 특성 (가져오기 코드) | 기준 | A와 다름 |')
+    expect(md).not.toContain('### 스킬별 요약')
+    expect(md).not.toContain('| 부위 | 아이템 |')
+  })
+
+  it('반지·장신구는 같은 아이템끼리 맞춘다', () => {
+    const m = (o: Record<number, number>) => new Map(Object.entries(o).map(([k, id]) => [Number(k), { id }]))
+    const a = m({ 12: 1, 13: 2, 10: 7 })
+    expect(alignPairs(a, m({ 12: 2, 13: 3, 10: 8 }))).toEqual(m({ 12: 3, 13: 2, 10: 8 }))
+    expect(alignPairs(a, m({ 12: 1, 13: 9 }))).toEqual(m({ 12: 1, 13: 9 }))
+  })
+
+  it('보조 함수', () => {
+    expect(fmtTime(0)).toBe('0:00.0')
+    expect(fmtTime(61_234)).toBe('1:01.2')
+    expect(safeFilename('a/b:c "d" e')).toBe('a_b_c_d_e')
+  })
+})

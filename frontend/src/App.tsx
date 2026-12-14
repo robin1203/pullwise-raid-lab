@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { api } from './api'
+import { api, clientId } from './api'
+import { finishLogin, logout, startLogin } from './lib/wcl/auth'
 import { CharacterSearch } from './components/CharacterSearch'
 import { KillTable } from './components/KillTable'
 import { ExportPanel } from './components/ExportPanel'
@@ -28,7 +29,14 @@ export default function App() {
   const [reference, setReference] = useState<SelectedLog | null>(null)
 
   useEffect(() => {
-    api.status().then(setStatus).catch((e) => setStatusError((e as Error).message))
+    // Warcraft Logs 로그인에서 돌아온 주소(?code=...)이면 먼저 토큰으로 바꾼다
+    finishLogin(clientId)
+      .then(() => api.status())
+      .then(setStatus)
+      .catch((e) => {
+        setStatusError((e as Error).message)
+        setStatus({ configured: false, rateLimit: null })
+      })
   }, [])
 
   useEffect(() => {
@@ -97,31 +105,36 @@ export default function App() {
     setReference(null)
   }
 
+  if (status && !status.configured) {
+    return (
+      <Shell>
+        {statusError && <div className="error">{statusError}</div>}
+        <section className="card login">
+          <h2>Warcraft Logs 로그인</h2>
+          <p>
+            로그를 찾고 내려받으려면 Warcraft Logs 계정으로 로그인해야 합니다. 로그인하면 이 브라우저에만 접근 토큰이
+            저장되고, 이 사이트는 서버 없이 브라우저에서 Warcraft Logs API 를 직접 부릅니다.
+          </p>
+          {clientId ? (
+            <button type="button" className="primary" onClick={() => startLogin(clientId)}>
+              Warcraft Logs로 로그인
+            </button>
+          ) : (
+            <p className="error">
+              이 배포에는 Warcraft Logs 클라이언트 ID(VITE_WCL_CLIENT_ID)가 설정되어 있지 않습니다.
+            </p>
+          )}
+          <p className="muted small">
+            Warcraft Logs 계정이 없으면 warcraftlogs.com 에서 무료로 만들 수 있습니다. 비공개 로그는 볼 수 없습니다.
+          </p>
+        </section>
+      </Shell>
+    )
+  }
   if (statusError) {
     return (
       <Shell>
         <div className="error">{statusError}</div>
-      </Shell>
-    )
-  }
-  if (status && !status.configured) {
-    return (
-      <Shell>
-        <section className="card">
-          <h2>Warcraft Logs API 키가 필요합니다</h2>
-          <ol>
-            <li>
-              <a href="https://www.warcraftlogs.com/api/clients/" target="_blank" rel="noreferrer">
-                warcraftlogs.com/api/clients
-              </a>
-              에서 로그인 후 새 클라이언트를 만듭니다.
-            </li>
-            <li>저장소 루트의 <code>.env.example</code> 을 <code>.env</code> 로 복사합니다.</li>
-            <li>
-              <code>WCL_CLIENT_ID</code>, <code>WCL_CLIENT_SECRET</code> 를 채우고 백엔드를 다시 시작합니다.
-            </li>
-          </ol>
-        </section>
       </Shell>
     )
   }
@@ -355,7 +368,17 @@ function Shell({
         <p className="muted">내 로그와 비슷한 조건의 참고 로그를 골라, AI에게 줄 분석 자료로 내려받습니다.</p>
         {rateLimit && (
           <p className="muted small">
-            API 사용량: {Math.round(rateLimit.pointsSpentThisHour)} / {rateLimit.limitPerHour} 포인트 (시간당)
+            API 사용량: {Math.round(rateLimit.pointsSpentThisHour)} / {rateLimit.limitPerHour} 포인트 (시간당) ·{' '}
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                logout()
+                window.location.reload()
+              }}
+            >
+              로그아웃
+            </button>
           </p>
         )}
       </header>

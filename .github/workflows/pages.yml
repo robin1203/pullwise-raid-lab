@@ -1,0 +1,62 @@
+name: 사이트 배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: 테스트
+        run: npm test
+
+      - name: 빌드
+        env:
+          # 저장소 Settings → Secrets and variables → Actions → Variables 의 WCL_CLIENT_ID.
+          # Public Client 의 ID 는 비밀값이 아니라 브라우저에 그대로 보이는 값이다.
+          VITE_WCL_CLIENT_ID: ${{ vars.WCL_CLIENT_ID }}
+          BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          if [ -z "$VITE_WCL_CLIENT_ID" ]; then
+            echo "::warning::저장소 변수 WCL_CLIENT_ID 가 없습니다. 사이트는 열리지만 로그인할 수 없습니다."
+          fi
+          npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

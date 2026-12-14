@@ -1,86 +1,99 @@
+/**
+ * 화면이 쓰는 데이터 함수. 예전에는 FastAPI 백엔드(/api/...)를 불렀지만,
+ * 지금은 브라우저에서 Warcraft Logs API 를 직접 부른다 (GitHub Pages 에서 서버 없이 동작).
+ */
+import { browserCache } from './lib/wcl/cache'
+import { WclClient, WclError } from './lib/wcl/client'
+import { getToken, logout, USER_API_URL } from './lib/wcl/auth'
+import * as queries from './lib/wcl/queries'
+import { Catalog, specSlug } from './lib/services/catalog'
+import { characterKills, searchCharacters } from './lib/services/characters'
+import { referenceCandidates } from './lib/services/references'
+import { fightMates } from './lib/services/fightMates'
+import { loadLog } from './lib/services/reportLog'
+import { exportFilename, render } from './lib/export/markdown'
 import type {
   Character,
   ExportResponse,
   FightMatesResponse,
-  SelectedLog,
   KillQuery,
   KillsResponse,
   ReferencesResponse,
   Region,
+  SelectedLog,
   StatusResponse,
   ZonesResponse,
 } from './types'
 
 export class ApiError extends Error {}
 
-async function readError(resp: Response): Promise<string> {
-  try {
-    const body = await resp.json()
-    if (typeof body.detail === 'string') return body.detail
-    if (Array.isArray(body.detail)) return body.detail.map((d: { msg?: string }) => d.msg).join(', ')
-  } catch {
-    /* 본문이 JSON 이 아니면 상태 코드만 보여 준다 */
-  }
-  return `HTTP ${resp.status}`
-}
+// 개발·점검용: VITE_WCL_TEST_TOKEN 을 주면 로그인 없이 그 토큰으로 VITE_WCL_API_URL 을 부른다.
+// 배포 빌드에서는 쓰지 않는다.
+const testToken = import.meta.env.DEV ? import.meta.env.VITE_WCL_TEST_TOKEN : undefined
+export const clientId: string = import.meta.env.VITE_WCL_CLIENT_ID ?? ''
 
-async function post<T>(path: string, body: unknown): Promise<T> {
-  let resp: Response
-  try {
-    resp = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  } catch {
-    throw new ApiError('백엔드 서버에 연결할 수 없습니다. backend 서버가 켜져 있는지 확인하세요.')
-  }
-  if (!resp.ok) throw new ApiError(await readError(resp))
-  return resp.json() as Promise<T>
-}
+const wcl = new WclClient({
+  apiUrl: (testToken && import.meta.env.VITE_WCL_API_URL) || USER_API_URL,
+  getToken: () => testToken || getToken(),
+  onUnauthorized: () => {
+    if (!testToken) logout()
+  },
+  cache: browserCache(),
+})
+const catalog = new Catalog(wcl)
 
-async function get<T>(path: string, params: Record<string, string | number | null | undefined> = {}): Promise<T> {
-  const query = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== null && value !== undefined && value !== '') query.set(key, String(value))
-  }
-  const url = query.size ? `${path}?${query}` : path
-  let resp: Response
+export const isLoggedIn = () => Boolean(testToken || getToken())
+
+async function run<T>(fn: () => Promise<T>): Promise<T> {
   try {
-    resp = await fetch(url)
-  } catch {
-    throw new ApiError('백엔드 서버에 연결할 수 없습니다. backend 서버가 켜져 있는지 확인하세요.')
+    return await fn()
+  } catch (e) {
+    if (e instanceof WclError) throw new ApiError(e.message)
+    throw e
   }
-  if (!resp.ok) throw new ApiError(await readError(resp))
-  return resp.json() as Promise<T>
 }
 
 export const api = {
   exportLogs: (logs: { role: 'A' | 'B'; log: SelectedLog }[], metric: string, sections: string[]) =>
-    post<ExportResponse>('/api/export', {
-      metric,
-      sections,
-      logs: logs.map(({ role, log }) => ({
-        role,
-        reportCode: log.reportCode,
-        fightId: log.fightId,
-        name: log.name,
-        server: log.server,
-        characterId: log.characterId,
-        amount: log.amount,
-        rankPercent: log.rankPercent,
-      })),
+    run<ExportResponse>(async () => {
+      const items = []
+      for (const { role, log } of logs) {
+        const bundle = await loadLog(wcl, log.reportCode, log.fightId, log.name, log.server, log.characterId)
+        items.push({ role, meta: { amount: log.amount, rankPercent: log.rankPercent }, bundle })
+      }
+      const markdown = render(items, metric, sections)
+      return { filename: exportFilename(items), markdown, chars: markdown.length }
     }),
-  status: () => get<StatusResponse>('/api/status'),
-  regions: () => get<Region[]>('/api/regions'),
-  zones: (expansionId?: number) => get<ZonesResponse>('/api/zones', { expansion_id: expansionId }),
+
+  status: () =>
+    run<StatusResponse>(async () => {
+      if (!isLoggedIn()) return { configured: false, rateLimit: null }
+      const data = await wcl.query(queries.RATE_LIMIT)
+      return { configured: true, rateLimit: data.rateLimitData ?? null }
+    }),
+
+  regions: () => run<Region[]>(() => catalog.regions() as Promise<Region[]>),
+
+  zones: (expansionId?: number) => run<ZonesResponse>(() => catalog.zones(expansionId) as Promise<ZonesResponse>),
+
   searchCharacters: (region: string, name: string) =>
-    get<Character[]>('/api/characters/search', { region, name }),
+    run<Character[]>(() => searchCharacters(wcl, catalog, region, name) as Promise<Character[]>),
+
   kills: (characterId: number, p: KillQuery) =>
-    get<KillsResponse>(`/api/characters/${characterId}/kills`, {
-      zone_id: p.zoneId,
-      difficulty: p.difficulty,
-      encounter_id: p.encounterId,
-      metric: p.metric,
-      days: p.days,
-      expansion_id: p.expansionId,
+    run<KillsResponse>(async () => {
+      const zoneData = await catalog.zones(p.expansionId)
+      const zone = zoneData.zones.find((z: { id: number }) => z.id === p.zoneId)
+      if (!zone) throw new ApiError(`레이드/던전 zone ${p.zoneId} 를 찾지 못했습니다.`)
+      let encounters = zone.encounters ?? []
+      if (p.encounterId != null) {
+        encounters = encounters.filter((e: { id: number }) => e.id === p.encounterId)
+        if (!encounters.length) throw new ApiError(`보스 ${p.encounterId} 를 찾지 못했습니다.`)
+      }
+      if (!encounters.length) return { character: null, kills: [], bracketKind: zone.bracketKind }
+      const result = await characterKills(wcl, characterId, encounters, p.difficulty, p.metric, null, p.days)
+      return { ...result, bracketKind: zone.bracketKind } as KillsResponse
     }),
+
   fightMates: (p: {
     reportCode: string
     fightId: number
@@ -89,14 +102,11 @@ export const api = {
     characterId: number | null
     metric: string
   }) =>
-    get<FightMatesResponse>('/api/fight-mates', {
-      report_code: p.reportCode,
-      fight_id: p.fightId,
-      name: p.name,
-      server: p.server,
-      character_id: p.characterId,
-      metric: p.metric,
-    }),
+    run<FightMatesResponse>(
+      () =>
+        fightMates(wcl, p.reportCode, p.fightId, p.name, p.server, p.characterId, p.metric as 'dps' | 'hps') as Promise<FightMatesResponse>,
+    ),
+
   references: (p: {
     encounterId: number
     classId: number
@@ -110,17 +120,22 @@ export const api = {
     kind: string
     sort: string
   }) =>
-    get<ReferencesResponse>('/api/references', {
-      encounter_id: p.encounterId,
-      class_id: p.classId,
-      spec: p.spec,
-      difficulty: p.difficulty,
-      metric: p.metric,
-      region: p.region,
-      pages: p.pages,
-      ref_duration_ms: p.refDurationMs,
-      ref_bracket: p.refBracket,
-      kind: p.kind,
-      sort: p.sort,
+    run<ReferencesResponse>(async () => {
+      const cls = await catalog.classById(p.classId)
+      const serverRegion = p.region ? (await catalog.region(p.region)).slug : null
+      return (await referenceCandidates(wcl, {
+        encounterId: p.encounterId,
+        difficulty: p.difficulty,
+        metric: p.metric,
+        classSlug: cls?.slug ?? null,
+        specSlug: specSlug(cls, p.spec),
+        serverRegion,
+        partition: null,
+        pages: Math.min(Math.max(p.pages, 1), 5),
+        refDurationMs: p.refDurationMs,
+        refBracket: p.refBracket,
+        kind: p.kind,
+        sort: p.sort,
+      })) as ReferencesResponse
     }),
 }
