@@ -8,7 +8,7 @@ import {
   formatDuration,
   signed,
 } from '../format'
-import type { BracketKind, Character, Kill, KillQuery, ReferenceCandidate, SelectedLog } from '../types'
+import type { BracketKind, Character, FightMate, Kill, KillQuery, ReferenceCandidate, SelectedLog } from '../types'
 import { CharacterSearch } from './CharacterSearch'
 import { KillTable } from './KillTable'
 
@@ -21,11 +21,12 @@ interface Props {
   onSelect: (log: SelectedLog | null) => void
 }
 
-type Mode = 'rankings' | 'search'
+type Mode = 'rankings' | 'fight' | 'search'
 
 /**
  * 참고 로그 고르기.
  * - 랭킹에서: 내 킬과 같은 보스·난이도·직업·특성의 랭킹을 전투 시간·템렙(단수)이 비슷한 순으로.
+ * - 같은 전투: 내 킬과 같은 풀에 있던, 직업·특성이 같은 플레이어.
  * - 직접 검색: 공대원 등 아는 캐릭터의 같은 보스 킬.
  */
 export function ReferencePicker({ region, mine, baseQuery, kind, selected, onSelect }: Props) {
@@ -36,13 +37,18 @@ export function ReferencePicker({ region, mine, baseQuery, kind, selected, onSel
         <button type="button" className={mode === 'rankings' ? 'active' : ''} onClick={() => setMode('rankings')}>
           랭킹에서 고르기
         </button>
+        <button type="button" className={mode === 'fight' ? 'active' : ''} onClick={() => setMode('fight')}>
+          같은 전투 같은 특성
+        </button>
         <button type="button" className={mode === 'search' ? 'active' : ''} onClick={() => setMode('search')}>
           캐릭터 직접 검색
         </button>
       </div>
-      {mode === 'rankings' ? (
+      {mode === 'rankings' && (
         <RankingCandidates region={region} mine={mine} baseQuery={baseQuery} kind={kind} selected={selected} onSelect={onSelect} />
-      ) : (
+      )}
+      {mode === 'fight' && <FightMates region={region} mine={mine} baseQuery={baseQuery} kind={kind} selected={selected} onSelect={onSelect} />}
+      {mode === 'search' && (
         <DirectSearch region={region} mine={mine} baseQuery={baseQuery} selected={selected} onSelect={onSelect} />
       )}
     </div>
@@ -143,7 +149,7 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
             </thead>
             <tbody>
               {rows.map((c) => {
-                const isSel = selected?.reportCode === c.reportCode && selected?.fightId === c.fightId
+                const isSel = selected?.reportCode === c.reportCode && selected?.fightId === c.fightId && selected?.name === c.name
                 const pick = () =>
                   onSelect({
                     characterLabel: `${c.label} (${c.region})`,
@@ -179,6 +185,122 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
                     <td>{formatDate(c.startTime)}</td>
                     <td>
                       <a href={c.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                        WCL
+                      </a>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FightMates({ region, mine, baseQuery, kind, selected, onSelect }: Props) {
+  const [mates, setMates] = useState<FightMate[] | null>(null)
+  const [me, setMe] = useState<FightMate | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { kill, character } = mine
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    api
+      .fightMates({
+        reportCode: kill.reportCode,
+        fightId: kill.fightId,
+        name: character.name,
+        server: character.server.name,
+        characterId: character.id,
+        metric: baseQuery.metric,
+      })
+      .then((r) => {
+        if (cancelled) return
+        setMates(r.mates)
+        setMe(r.me)
+      })
+      .catch((e) => !cancelled && setError((e as Error).message))
+      .finally(() => !cancelled && setLoading(false))
+    return () => {
+      cancelled = true
+    }
+  }, [kill.reportCode, kill.fightId, character.id, character.name, character.server.name, baseQuery.metric])
+
+  const pick = (m: FightMate) =>
+    onSelect({
+      characterLabel: `${m.name}-${m.server ?? '?'} (${region}, 같은 전투)`,
+      name: m.name,
+      server: m.server,
+      characterId: null,
+      rankPercent: null,
+      encounterId: kill.encounterId,
+      encounterName: kill.encounterName,
+      reportCode: kill.reportCode,
+      fightId: kill.fightId,
+      url: m.url,
+      startTime: kill.startTime,
+      durationMs: kill.durationMs,
+      amount: m.amount,
+      // 쐐기는 단수가 같고, 레이드는 각자의 템렙을 쓴다
+      bracket: kind === 'keystone' ? kill.bracket : m.itemLevel,
+      spec: m.spec,
+    })
+
+  return (
+    <div>
+      <p className="muted">
+        내 킬({kill.encounterName}, {formatDate(kill.startTime)})과 같은 풀에 있던 {character.className}{' '}
+        {me?.spec ?? kill.spec ?? ''} 플레이어입니다. 전투 시간·보스 패턴·공대 버프가 모두 같아 조건이 가장 비슷합니다.
+      </p>
+      {loading && <p className="muted">전투 참가자를 불러오는 중…</p>}
+      {error && <div className="error">{error}</div>}
+      {!loading && mates && mates.length === 0 && (
+        <p className="muted">이 전투에는 나와 직업·특성이 같은 플레이어가 없습니다.</p>
+      )}
+      {!loading && mates && mates.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th />
+                <th>캐릭터</th>
+                <th>{baseQuery.metric.toUpperCase()}</th>
+                <th>템렙</th>
+                <th>로그</th>
+              </tr>
+            </thead>
+            <tbody>
+              {me && (
+                <tr className="muted">
+                  <td />
+                  <td>
+                    {me.name}-{me.server} <span className="muted">(나)</span>
+                  </td>
+                  <td className="num">{formatAmount(me.amount)}</td>
+                  <td className="num">{me.itemLevel ?? '-'}</td>
+                  <td />
+                </tr>
+              )}
+              {mates.map((m) => {
+                const isSel =
+                  selected?.reportCode === kill.reportCode && selected?.fightId === kill.fightId && selected?.name === m.name
+                return (
+                  <tr key={m.actorId} className={isSel ? 'selected' : ''} onClick={() => pick(m)}>
+                    <td>
+                      <input type="radio" checked={isSel} onChange={() => pick(m)} />
+                    </td>
+                    <td>
+                      {m.name}-{m.server}
+                    </td>
+                    <td className="num">{formatAmount(m.amount)}</td>
+                    <td className="num">{m.itemLevel ?? '-'}</td>
+                    <td>
+                      <a href={m.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
                         WCL
                       </a>
                     </td>

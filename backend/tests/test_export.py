@@ -57,7 +57,7 @@ async def test_korean_names_used_for_english_log(make_client):
 
 async def test_korean_npc_names_for_boss_casts(make_client):
     a = await load_log(make_client(), "AbCdEf123456", 6, "민트포도팩", "아즈샤라")
-    b = {**a, "report": {**a["report"], "lang": "cn"}, "npcNames": {3: "首领"},
+    b = {**a, "report": {**a["report"], "lang": "cn", "code": "OtherReport01"}, "npcNames": {3: "首领"},
          "bossCasts": [{"t": 1000, "id": 900001, "source": "首领", "sourceGameId": 3}]}
     md = render([{"role": "A", "meta": {}, "bundle": a}, {"role": "B", "meta": {}, "bundle": b}], "dps", ["boss"])
     assert "首领" not in md
@@ -100,3 +100,10 @@ async def test_missing_character_error(make_client):
 
     with pytest.raises(WclError, match="찾지 못했습니다"):
         await load_log(make_client(), "AbCdEf123456", 6, "없는사람", None)
+
+
+async def test_same_fight_note_and_single_boss_timeline(make_client):
+    a = await load_log(make_client(), "AbCdEf123456", 6, "민트포도팩", "아즈샤라")
+    md = render([{"role": "A", "meta": {}, "bundle": a}, {"role": "B", "meta": {}, "bundle": a}], "dps", ["boss"])
+    assert "**같은 전투(같은 풀)**" in md
+    assert md.count("의 보스 시전") == 1 and "A·B 공통 전투의 보스 시전" in md

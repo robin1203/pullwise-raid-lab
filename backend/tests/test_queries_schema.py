@@ -33,6 +33,7 @@ ALL_QUERIES = {
     "REPORT_EVENTS": queries.REPORT_EVENTS,
     "CHARACTER_RECENT_REPORTS": queries.CHARACTER_RECENT_REPORTS,
     "REPORT_PLAYERS": queries.REPORT_PLAYERS,
+    "REPORT_FIGHT_ROSTER": queries.REPORT_FIGHT_ROSTER,
     "character_search(3)": queries.character_search(3),
     "character_encounter_rankings(4)": queries.character_encounter_rankings(4),
 }

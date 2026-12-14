@@ -15,6 +15,7 @@ from app.cache import JsonCache
 from app.config import get_settings
 from app.export.markdown import render, safe_filename
 from app.services import references
+from app.services.fight_mates import fight_mates
 from app.services.report_log import load_log
 from app.services.catalog import Catalog, spec_slug
 from app.services.characters import character_kills, search_characters
@@ -171,6 +172,20 @@ async def reference_list(
         kind=kind,
         sort=sort,
     )
+
+
+@app.get("/api/fight-mates")
+async def fight_mate_list(
+    report_code: str = Query(pattern=r"^[A-Za-z0-9]{8,40}$"),
+    fight_id: int = Query(ge=0),
+    name: str = Query(min_length=1, max_length=40),
+    server: str | None = None,
+    character_id: int | None = None,
+    metric: Metric = "dps",
+    wcl: WclClient = Depends(get_wcl),
+):
+    """내 킬과 같은 전투에 있던, 직업·특성이 같은 플레이어."""
+    return await fight_mates(wcl, report_code, fight_id, name, server, character_id, metric)
 
 
 class ExportLog(BaseModel):

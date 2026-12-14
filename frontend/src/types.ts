@@ -130,3 +130,24 @@ export interface ExportResponse {
   markdown: string
   chars: number
 }
+
+/** 같은 전투(풀)에 있던 플레이어 */
+export interface FightMate {
+  actorId: number
+  name: string
+  server: string | null
+  class: string | null
+  spec: string | null
+  itemLevel: number | null
+  amount: number | null
+  url: string
+}
+
+export interface FightMatesResponse {
+  reportCode: string
+  fightId: number
+  encounterId: number | null
+  durationMs: number
+  me: FightMate
+  mates: FightMate[]
+}

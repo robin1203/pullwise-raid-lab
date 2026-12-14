@@ -75,9 +75,37 @@ ENEMY_CASTS = [
 ]
 
 
+ROSTER_ACTORS = [
+    {"id": 15, "name": "민트포도팩", "server": "아즈샤라", "subType": "DemonHunter", "gameID": 1},
+    {"id": 16, "name": "사냥꾼", "server": "하이잘", "subType": "Hunter", "gameID": 2},
+    {"id": 20, "name": "같은특성", "server": "듀로탄", "subType": "DemonHunter", "gameID": 5},
+    {"id": 21, "name": "탱커악사", "server": "아즈샤라", "subType": "DemonHunter", "gameID": 6},
+    {"id": 22, "name": "명단에만", "server": "아즈샤라", "subType": "DemonHunter", "gameID": 7},
+]
+
+
+def roster(data_type: str):
+    totals = {15: 1_200_000, 16: 900_000, 20: 2_400_000, 21: 600_000} if data_type == "DamageDone" else {20: 12_000}
+    icons = {15: "DemonHunter-Havoc", 16: "Hunter-BeastMastery", 20: "DemonHunter-Havoc",
+             21: "DemonHunter-Vengeance", 22: "DemonHunter-Havoc"}
+    return {"reportData": {"report": {
+        "masterData": {"actors": ROSTER_ACTORS},
+        "fights": [{"id": 6, "encounterID": 3470, "startTime": FIGHT_START, "endTime": FIGHT_START + 120_000,
+                    # 22번은 friendlySpecs 가 비어 있어 표의 아이콘에서 특성을 읽어야 한다
+                    "friendlyPlayers": [15, 16, 20, 21, 22],
+                    "friendlySpecs": ["Havoc", "BeastMastery", "Havoc", "Vengeance", None],
+                    "friendlyItemLevels": [327, 325, 330, 320, 0]}],
+        "totals": {"data": {"entries": [
+            {"id": k, "name": "", "icon": icons[k], "total": t, "itemLevel": 321} for k, t in totals.items()
+        ] + ([{"id": 22, "icon": icons[22], "total": 0, "itemLevel": 322}] if data_type == "DamageDone" else [])}},
+    }}}
+
+
 def answer_report(op: str, v: dict):
     if op == "ReportOverview":
         return OVERVIEW
+    if op == "ReportFightRoster":
+        return roster(v["dataType"])
     if op == "ReportPlayer":
         assert v["actorId"] == 15
         return PLAYER

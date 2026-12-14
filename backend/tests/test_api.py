@@ -57,3 +57,12 @@ def test_references_endpoint(api):
         "ref_duration_ms": 300000, "ref_bracket": 650, "region": "KR",
     }).json()
     assert body["candidates"][0]["name"] == "Close"
+
+
+def test_fight_mates_endpoint(api):
+    body = api.get("/api/fight-mates", params={
+        "report_code": "AbCdEf123456", "fight_id": 6, "name": "민트포도팩", "server": "아즈샤라",
+    }).json()
+    assert [m["name"] for m in body["mates"]] == ["같은특성", "명단에만"]
+    assert api.get("/api/fight-mates", params={
+        "report_code": "bad/code", "fight_id": 6, "name": "x"}).status_code == 422

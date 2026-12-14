@@ -229,3 +229,25 @@ query ReportPlayers($code: String!) {
   }
 }
 """
+
+
+# 같은 전투(풀)에 있던 플레이어 명단 + 각자의 피해/치유 총량
+REPORT_FIGHT_ROSTER = """
+query ReportFightRoster($code: String!, $fightId: Int!, $dataType: TableDataType!) {
+  reportData {
+    report(code: $code) {
+      masterData(translate: false) { actors(type: "Player") { id name server subType gameID } }
+      fights(fightIDs: [$fightId], translate: false) {
+        id
+        encounterID
+        startTime
+        endTime
+        friendlyPlayers
+        friendlySpecs
+        friendlyItemLevels
+      }
+      totals: table(fightIDs: [$fightId], dataType: $dataType, translate: false)
+    }
+  }
+}
+"""

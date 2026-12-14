@@ -1,6 +1,7 @@
 import type {
   Character,
   ExportResponse,
+  FightMatesResponse,
   SelectedLog,
   KillQuery,
   KillsResponse,
@@ -79,6 +80,22 @@ export const api = {
       metric: p.metric,
       days: p.days,
       expansion_id: p.expansionId,
+    }),
+  fightMates: (p: {
+    reportCode: string
+    fightId: number
+    name: string
+    server: string | null
+    characterId: number | null
+    metric: string
+  }) =>
+    get<FightMatesResponse>('/api/fight-mates', {
+      report_code: p.reportCode,
+      fight_id: p.fightId,
+      name: p.name,
+      server: p.server,
+      character_id: p.characterId,
+      metric: p.metric,
     }),
   references: (p: {
     encounterId: number

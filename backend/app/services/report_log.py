@@ -47,6 +47,28 @@ async def _game_id_from_recent_reports(
     return None
 
 
+async def resolve_player(
+    wcl: WclClient,
+    actors: list[dict[str, Any]],
+    name: str,
+    server: str | None,
+    character_id: int | None,
+) -> dict[str, Any]:
+    """리포트의 플레이어 목록에서 캐릭터를 찾는다. 이름을 바꿨으면 GUID로 찾는다."""
+    player = find_player(actors, name, server)
+    if player is None and character_id:
+        game_id = await _game_id_from_recent_reports(wcl, character_id, name, server)
+        player = next(
+            (a for a in actors if a.get("type", "Player") == "Player" and game_id and a.get("gameID") == game_id),
+            None,
+        )
+    if player is None:
+        raise WclError(
+            f"리포트에서 '{name}' 캐릭터를 찾지 못했습니다. 이름을 바꾼 캐릭터라면 예전 이름으로 기록돼 있을 수 있습니다."
+        )
+    return player
+
+
 async def _events(
     wcl: WclClient, code: str, fight: dict[str, Any], **filters: Any
 ) -> list[dict[str, Any]]:
@@ -152,17 +174,7 @@ async def load_log(
     fight = fights[0]
     master = report.get("masterData") or {}
     actors = master.get("actors") or []
-    player = find_player(actors, name, server)
-    if player is None and character_id:
-        game_id = await _game_id_from_recent_reports(wcl, character_id, name, server)
-        player = next(
-            (a for a in actors if a.get("type") == "Player" and game_id and a.get("gameID") == game_id),
-            None,
-        )
-    if player is None:
-        raise WclError(
-            f"리포트에서 '{name}' 캐릭터를 찾지 못했습니다. 이름을 바꾼 캐릭터라면 예전 이름으로 기록돼 있을 수 있습니다."
-        )
+    player = await resolve_player(wcl, actors, name, server, character_id)
     start, end = fight["startTime"], fight["endTime"]
 
     pdata = await wcl.query(

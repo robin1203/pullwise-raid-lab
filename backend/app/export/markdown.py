@@ -116,6 +116,7 @@ def render(
     names = Names([l["bundle"] for l in logs])
     metric_label = metric.upper()
     first = logs[0]["bundle"]["fight"]
+    same_fight = len(logs) > 1 and len({(l["bundle"]["report"]["code"], l["bundle"]["fight"]["id"]) for l in logs}) == 1
 
     out: list[str] = []
     out.append(f"# Pullwise 분석 자료: {first.get('name')} ({DIFFICULTY.get(first.get('difficulty'), first.get('difficulty'))})")
@@ -148,6 +149,11 @@ def render(
 
     out.append("\n## 비교 조건\n")
     out.append(_conditions(logs, metric))
+    if same_fight:
+        out.append(
+            "\nA와 B는 **같은 전투(같은 풀)**에 함께 있었습니다. 전투 시간, 보스 패턴, 공대 버프·구성이 같으므로 "
+            "차이는 대부분 개인의 운영(시전 순서, 쿨기 시점, 장비·특성)에서 나옵니다."
+        )
 
     for log in logs:
         out.append(_player_section(log, names, metric, sections))
@@ -155,9 +161,10 @@ def render(
     if "boss" in sections:
         out.append("\n## 전투 맥락: 보스 시전 타임라인\n")
         out.append("보스로 분류된 적의 시전(cast)만 적었습니다.\n")
-        for log in logs:
+        for log in logs[:1] if same_fight else logs:
             b = log["bundle"]
-            out.append(f"\n### {log['role']} 전투의 보스 시전\n")
+            title = "A·B 공통 전투" if same_fight else f"{log['role']} 전투"
+            out.append(f"\n### {title}의 보스 시전\n")
             rows = [[fmt_time(c["t"]), names.npc(c), names.get(b, c["id"]), c["id"]] for c in b["bossCasts"]]
             out.append(csv_block(["시간", "시전자", "스킬", "ID"], rows) if rows else "보스 시전 기록이 없습니다.")
 
