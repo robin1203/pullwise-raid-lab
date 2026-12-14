@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // GitHub Codespaces 의 포트 포워딩 주소(*.app.github.dev)로 접속할 수 있게 허용
+    allowedHosts: ['.app.github.dev'],
     proxy: {
       '/api': 'http://127.0.0.1:8000',
     },

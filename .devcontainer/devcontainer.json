@@ -1,0 +1,24 @@
+{
+  "name": "pullwise-raid-lab",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "postAttachCommand": "bash dev.sh",
+  "forwardPorts": [5173, 8000],
+  "portsAttributes": {
+    "5173": { "label": "Pullwise 화면", "onAutoForward": "openBrowser" },
+    "8000": { "label": "백엔드 API", "onAutoForward": "silent" }
+  },
+  "secrets": {
+    "WCL_CLIENT_ID": {
+      "description": "Warcraft Logs API 클라이언트 ID",
+      "documentationUrl": "https://www.warcraftlogs.com/api/clients/"
+    },
+    "WCL_CLIENT_SECRET": {
+      "description": "Warcraft Logs API 클라이언트 시크릿",
+      "documentationUrl": "https://www.warcraftlogs.com/api/clients/"
+    }
+  }
+}

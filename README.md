@@ -53,6 +53,21 @@ npm run dev
 
 브라우저에서 http://localhost:5173 을 연다. `/api` 요청은 Vite 가 백엔드로 넘긴다.
 
+### 아이패드 등 브라우저만 있을 때: GitHub Codespaces
+
+1. https://github.com/settings/codespaces → **Codespaces secrets** → **New secret** 으로
+   `WCL_CLIENT_ID`, `WCL_CLIENT_SECRET` 을 만들고 Repository access 에 `pullwise-raid-lab` 을 넣는다
+   (Codespace 를 만들 때 나오는 화면에서 바로 입력해도 된다)
+2. 저장소 페이지 → **Code** → **Codespaces** → **Create codespace on main**
+3. 처음 한 번은 설치에 몇 분 걸린다. 끝나면 `dev.sh` 가 자동으로 백엔드·프론트엔드를 띄운다
+4. 아래 **PORTS** 탭에서 5173 (Pullwise 화면) 의 지구본 아이콘을 눌러 연다
+
+쓰지 않을 때는 https://github.com/codespaces 에서 Codespace 를 멈춘다 (켜져 있는 시간만큼 무료 사용량이 줄어든다).
+
+### 한 번에 실행
+
+의존성을 설치한 뒤에는 저장소 루트에서 `./dev.sh` 로 백엔드와 프론트엔드를 같이 띄울 수 있다.
+
 ### 테스트
 
 ```bash
