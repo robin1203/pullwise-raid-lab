@@ -71,3 +71,16 @@ def test_settings_strip_quotes_and_spaces():
 
     s = Settings(wcl_client_id=' "abc" ', wcl_client_secret="xyz\n")
     assert (s.wcl_client_id, s.wcl_client_secret) == ("abc", "xyz")
+
+
+async def test_fixed_access_token_skips_oauth(fake):
+    import httpx
+
+    from app.wcl.client import WclClient
+    from tests.fakes import API_URL, TOKEN_URL
+
+    wcl = WclClient("", "", TOKEN_URL, API_URL, http=httpx.AsyncClient(transport=fake.transport()),
+                    access_token="given")
+    await wcl.query("query RateLimit { x }")
+    assert fake.token_requests == []
+    assert fake.graphql_requests[0][0].headers["authorization"] == "Bearer given"

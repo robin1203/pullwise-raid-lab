@@ -100,6 +100,10 @@ export interface StatusResponse {
 /** A·B 패널에서 최종 선택한 로그 한 건 */
 export interface SelectedLog {
   characterLabel: string
+  name: string
+  server: string | null
+  characterId: number | null
+  rankPercent: number | null
   encounterId: number
   encounterName: string | null
   reportCode: string
@@ -119,4 +123,10 @@ export interface KillQuery {
   metric: Metric
   days: number | null
   expansionId: number | null
+}
+
+export interface ExportResponse {
+  filename: string
+  markdown: string
+  chars: number
 }

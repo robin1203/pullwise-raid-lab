@@ -51,6 +51,7 @@ class WclClient:
         api_url: str,
         cache: JsonCache | None = None,
         http: httpx.AsyncClient | None = None,
+        access_token: str = "",
     ):
         self._client_id = client_id
         self._client_secret = client_secret
@@ -58,6 +59,7 @@ class WclClient:
         self._api_url = api_url
         self._cache = cache
         self._http = http or httpx.AsyncClient(timeout=30)
+        self._fixed_token = access_token or None
         self._token: str | None = None
         self._token_expires_at: float | None = None
 
@@ -65,6 +67,8 @@ class WclClient:
         await self._http.aclose()
 
     async def _get_token(self) -> str:
+        if self._fixed_token:
+            return self._fixed_token
         if not (self._client_id and self._client_secret):
             raise WclNotConfigured(
                 "WCL_CLIENT_ID / WCL_CLIENT_SECRET 이 .env 에 설정되어 있지 않습니다."

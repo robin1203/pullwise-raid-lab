@@ -1,5 +1,7 @@
 import type {
   Character,
+  ExportResponse,
+  SelectedLog,
   KillQuery,
   KillsResponse,
   ReferencesResponse,
@@ -9,6 +11,28 @@ import type {
 } from './types'
 
 export class ApiError extends Error {}
+
+async function readError(resp: Response): Promise<string> {
+  try {
+    const body = await resp.json()
+    if (typeof body.detail === 'string') return body.detail
+    if (Array.isArray(body.detail)) return body.detail.map((d: { msg?: string }) => d.msg).join(', ')
+  } catch {
+    /* 본문이 JSON 이 아니면 상태 코드만 보여 준다 */
+  }
+  return `HTTP ${resp.status}`
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  let resp: Response
+  try {
+    resp = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  } catch {
+    throw new ApiError('백엔드 서버에 연결할 수 없습니다. backend 서버가 켜져 있는지 확인하세요.')
+  }
+  if (!resp.ok) throw new ApiError(await readError(resp))
+  return resp.json() as Promise<T>
+}
 
 async function get<T>(path: string, params: Record<string, string | number | null | undefined> = {}): Promise<T> {
   const query = new URLSearchParams()
@@ -22,20 +46,26 @@ async function get<T>(path: string, params: Record<string, string | number | nul
   } catch {
     throw new ApiError('백엔드 서버에 연결할 수 없습니다. backend 서버가 켜져 있는지 확인하세요.')
   }
-  if (!resp.ok) {
-    let detail = `HTTP ${resp.status}`
-    try {
-      const body = await resp.json()
-      if (typeof body.detail === 'string') detail = body.detail
-    } catch {
-      /* 본문이 JSON 이 아니면 상태 코드만 보여 준다 */
-    }
-    throw new ApiError(detail)
-  }
+  if (!resp.ok) throw new ApiError(await readError(resp))
   return resp.json() as Promise<T>
 }
 
 export const api = {
+  exportLogs: (logs: { role: 'A' | 'B'; log: SelectedLog }[], metric: string, sections: string[]) =>
+    post<ExportResponse>('/api/export', {
+      metric,
+      sections,
+      logs: logs.map(({ role, log }) => ({
+        role,
+        reportCode: log.reportCode,
+        fightId: log.fightId,
+        name: log.name,
+        server: log.server,
+        characterId: log.characterId,
+        amount: log.amount,
+        rankPercent: log.rankPercent,
+      })),
+    }),
   status: () => get<StatusResponse>('/api/status'),
   regions: () => get<Region[]>('/api/regions'),
   zones: (expansionId?: number) => get<ZonesResponse>('/api/zones', { expansion_id: expansionId }),

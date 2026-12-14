@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from './api'
 import { CharacterSearch } from './components/CharacterSearch'
 import { KillTable } from './components/KillTable'
+import { ExportPanel } from './components/ExportPanel'
 import { ReferencePicker } from './components/ReferencePicker'
 import { bracketLabel, formatAmount, formatBracket, formatDate, formatDuration } from './format'
 import type { Character, Kill, KillQuery, Metric, SelectedLog, StatusResponse, Zone, ZonesResponse } from './types'
@@ -53,7 +54,7 @@ export default function App() {
     setZoneId(z.id)
     const diffs = z.difficulties ?? []
     // 레이드는 가장 높은 난이도(신화)를 기본으로 고른다.
-    setDifficulty(diffs.length ? diffs[diffs.length - 1].id : null)
+    setDifficulty(diffs.length ? Math.max(...diffs.map((d) => d.id)) : null)
     setEncounterId(null)
     setMyKill(null)
     setReference(null)
@@ -69,6 +70,27 @@ export default function App() {
         expansionId,
       }
     : null
+
+  const mineLog: SelectedLog | null =
+    myCharacter && myKill
+      ? {
+          characterLabel: myCharacter.label,
+          name: myCharacter.name,
+          server: myCharacter.server.name,
+          characterId: myCharacter.id,
+          rankPercent: myKill.rankPercent,
+          encounterId: myKill.encounterId,
+          encounterName: myKill.encounterName,
+          reportCode: myKill.reportCode,
+          fightId: myKill.fightId,
+          url: myKill.url,
+          startTime: myKill.startTime,
+          durationMs: myKill.durationMs,
+          amount: myKill.amount,
+          bracket: myKill.bracket,
+          spec: myKill.spec,
+        }
+      : null
 
   function resetSelection() {
     setMyKill(null)
@@ -278,33 +300,12 @@ export default function App() {
             </tr>
           </thead>
           <tbody>
-            <SummaryRow
-              tag="A"
-              log={
-                myCharacter && myKill
-                  ? {
-                      characterLabel: myCharacter.label,
-                      encounterId: myKill.encounterId,
-                      encounterName: myKill.encounterName,
-                      reportCode: myKill.reportCode,
-                      fightId: myKill.fightId,
-                      url: myKill.url,
-                      startTime: myKill.startTime,
-                      durationMs: myKill.durationMs,
-                      amount: myKill.amount,
-                      bracket: myKill.bracket,
-                      spec: myKill.spec,
-                    }
-                  : null
-              }
-              kind={kind}
-            />
+            <SummaryRow tag="A" log={mineLog} kind={kind} />
             <SummaryRow tag="B" log={reference} kind={kind} />
           </tbody>
         </table>
-        <button type="button" className="primary" disabled title="2단계에서 연결됩니다">
-          분석 자료 내려받기 (2단계 예정)
-        </button>
+        <h2>AI 분석 자료</h2>
+        <ExportPanel mine={mineLog} reference={reference} metric={metric} />
       </section>
     </Shell>
   )

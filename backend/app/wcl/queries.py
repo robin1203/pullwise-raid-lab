@@ -128,3 +128,104 @@ query RateLimit {
   rateLimitData { limitPerHour pointsSpentThisHour pointsResetIn }
 }
 """
+
+# ---- 2단계: 로그 내려받기 ----
+# translate: false 이면 로그 원문 언어(한국어 클라이언트 로그는 한국어)로 이름을 받는다.
+
+REPORT_OVERVIEW = """
+query ReportOverview($code: String!, $fightId: Int!) {
+  reportData {
+    report(code: $code) {
+      code
+      title
+      startTime
+      region { compactName }
+      masterData(translate: false) {
+        lang
+        abilities { gameID name type }
+        actors { id name server type subType petOwner gameID }
+      }
+      fights(fightIDs: [$fightId], translate: false) {
+        id
+        name
+        encounterID
+        difficulty
+        kill
+        startTime
+        endTime
+        averageItemLevel
+        size
+        bossPercentage
+        keystoneLevel
+        keystoneAffixes
+        keystoneTime
+        friendlyPlayers
+        friendlySpecs
+      }
+    }
+  }
+}
+"""
+
+REPORT_PLAYER = """
+query ReportPlayer($code: String!, $fightId: Int!, $actorId: Int!, $start: Float, $end: Float) {
+  reportData {
+    report(code: $code) {
+      fights(fightIDs: [$fightId]) { talentImportCode(actorID: $actorId) }
+      damage: table(fightIDs: [$fightId], sourceID: $actorId, dataType: DamageDone,
+                    startTime: $start, endTime: $end, translate: false)
+      healing: table(fightIDs: [$fightId], sourceID: $actorId, dataType: Healing,
+                     startTime: $start, endTime: $end, translate: false)
+      buffs: table(fightIDs: [$fightId], sourceID: $actorId, dataType: Buffs,
+                   startTime: $start, endTime: $end, translate: false)
+      deaths: table(fightIDs: [$fightId], dataType: Deaths,
+                    startTime: $start, endTime: $end, translate: false)
+      players: playerDetails(fightIDs: [$fightId], startTime: $start, endTime: $end,
+                             includeCombatantInfo: true, translate: false)
+    }
+  }
+}
+"""
+
+REPORT_EVENTS = """
+query ReportEvents(
+  $code: String!,
+  $fightId: Int!,
+  $start: Float,
+  $end: Float,
+  $dataType: EventDataType,
+  $sourceId: Int,
+  $hostility: HostilityType
+) {
+  reportData {
+    report(code: $code) {
+      events(fightIDs: [$fightId], dataType: $dataType, sourceID: $sourceId,
+             hostilityType: $hostility, startTime: $start, endTime: $end,
+             limit: 10000, translate: false) {
+        nextPageTimestamp
+        data
+      }
+    }
+  }
+}
+"""
+
+CHARACTER_RECENT_REPORTS = """
+query CharacterRecentReports($characterId: Int!) {
+  characterData {
+    character(id: $characterId) {
+      recentReports(limit: 5) { data { code } }
+    }
+  }
+}
+"""
+
+REPORT_PLAYERS = """
+query ReportPlayers($code: String!) {
+  reportData {
+    report(code: $code) {
+      masterData(translate: false) { actors(type: "Player") { id name server gameID } }
+    }
+  }
+}
+"""

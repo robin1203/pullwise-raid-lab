@@ -28,6 +28,11 @@ ALL_QUERIES = {
     "EXPANSION_ZONES": queries.EXPANSION_ZONES,
     "ENCOUNTER_CHARACTER_RANKINGS": queries.ENCOUNTER_CHARACTER_RANKINGS,
     "RATE_LIMIT": queries.RATE_LIMIT,
+    "REPORT_OVERVIEW": queries.REPORT_OVERVIEW,
+    "REPORT_PLAYER": queries.REPORT_PLAYER,
+    "REPORT_EVENTS": queries.REPORT_EVENTS,
+    "CHARACTER_RECENT_REPORTS": queries.CHARACTER_RECENT_REPORTS,
+    "REPORT_PLAYERS": queries.REPORT_PLAYERS,
     "character_search(3)": queries.character_search(3),
     "character_encounter_rankings(4)": queries.character_encounter_rankings(4),
 }

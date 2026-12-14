@@ -61,3 +61,11 @@ a { color: var(--accent-b); }
 button.primary { background: var(--accent); color: #111; border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; }
 button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
 code { background: #0f1218; padding: 1px 5px; border-radius: 4px; }
+.export h2 { margin-top: 0; }
+.section-picks { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 12px; }
+.export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.export-result { margin-top: 12px; }
+button.secondary { background: none; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; font: inherit; cursor: pointer; }
+details { margin-top: 10px; }
+summary { cursor: pointer; color: var(--muted); }
+pre.preview { max-height: 420px; overflow: auto; background: #0f1218; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-size: 12px; white-space: pre-wrap; }

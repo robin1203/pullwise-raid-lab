@@ -16,12 +16,14 @@ class Settings(BaseSettings):
 
     wcl_client_id: str = ""
     wcl_client_secret: str = ""
+    # 이미 발급받은 접근 토큰을 직접 쓸 때 (설정하면 ID/시크릿으로 토큰을 받지 않는다)
+    wcl_access_token: str = ""
     # 엔드포인트는 RPGLogs 공식 SDK(@rpglogs/api-sdk)에 적힌 값이다.
     wcl_token_url: str = "https://www.warcraftlogs.com/oauth/token"
     wcl_api_url: str = "https://www.warcraftlogs.com/api/v2/client"
     cache_dir: Path = REPO_ROOT / "data" / "cache"
 
-    @field_validator("wcl_client_id", "wcl_client_secret")
+    @field_validator("wcl_client_id", "wcl_client_secret", "wcl_access_token")
     @classmethod
     def _clean(cls, value: str) -> str:
         """붙여 넣다 딸려 온 앞뒤 공백·따옴표를 지운다."""
@@ -29,7 +31,7 @@ class Settings(BaseSettings):
 
     @property
     def wcl_configured(self) -> bool:
-        return bool(self.wcl_client_id and self.wcl_client_secret)
+        return bool(self.wcl_access_token or (self.wcl_client_id and self.wcl_client_secret))
 
 
 @lru_cache

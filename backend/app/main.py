@@ -9,10 +9,13 @@ from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
 from app.cache import JsonCache
 from app.config import get_settings
+from app.export.markdown import render, safe_filename
 from app.services import references
+from app.services.report_log import load_log
 from app.services.catalog import Catalog, spec_slug
 from app.services.characters import character_kills, search_characters
 from app.wcl import queries
@@ -36,6 +39,7 @@ async def lifespan(app: FastAPI):
         settings.wcl_token_url,
         settings.wcl_api_url,
         cache=JsonCache(settings.cache_dir),
+        access_token=settings.wcl_access_token,
     )
     yield
     await app.state.wcl.aclose()
@@ -167,3 +171,37 @@ async def reference_list(
         kind=kind,
         sort=sort,
     )
+
+
+class ExportLog(BaseModel):
+    role: Literal["A", "B"]
+    reportCode: str = Field(pattern=r"^[A-Za-z0-9]{8,40}$")
+    fightId: int
+    name: str = Field(min_length=1, max_length=40)
+    server: str | None = None
+    characterId: int | None = None
+    amount: float | None = None
+    rankPercent: float | None = None
+
+
+class ExportRequest(BaseModel):
+    logs: list[ExportLog] = Field(min_length=1, max_length=2)
+    metric: Metric = "dps"
+    sections: list[str] | None = None
+
+
+@app.post("/api/export")
+async def export(req: ExportRequest, wcl: WclClient = Depends(get_wcl)):
+    """선택한 로그를 Warcraft Logs 에서 받아 AI용 마크다운으로 만든다."""
+    items = []
+    for log in req.logs:
+        bundle = await load_log(
+            wcl, log.reportCode, log.fightId, log.name, log.server, log.characterId
+        )
+        items.append({"role": log.role, "meta": log.model_dump(), "bundle": bundle})
+    markdown = render(items, req.metric, req.sections)
+    # 파일 이름은 영문·숫자만 쓴다 (한글·한자 이름은 일부 브라우저가 'download' 로 바꿔 버린다)
+    fight = items[0]["bundle"]["fight"]
+    parts = [f"{i['role']}-{i['bundle']['report']['code'][:8]}-{i['bundle']['fight']['id']}" for i in items]
+    filename = safe_filename(f"pullwise_boss{fight.get('encounterId')}_{'_'.join(parts)}") + ".md"
+    return {"filename": filename, "markdown": markdown, "chars": len(markdown)}

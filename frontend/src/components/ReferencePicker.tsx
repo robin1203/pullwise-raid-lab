@@ -147,6 +147,10 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
                 const pick = () =>
                   onSelect({
                     characterLabel: `${c.label} (${c.region})`,
+                    name: c.name,
+                    server: c.server,
+                    characterId: null,
+                    rankPercent: null,
                     encounterId: mine.kill.encounterId,
                     encounterName: mine.kill.encounterName,
                     reportCode: c.reportCode,
@@ -223,6 +227,10 @@ function DirectSearch({
           onSelect={(k) =>
             onSelect({
               characterLabel: character.label,
+              name: character.name,
+              server: character.server.name,
+              characterId: character.id,
+              rankPercent: k.rankPercent,
               encounterId: k.encounterId,
               encounterName: k.encounterName,
               reportCode: k.reportCode,
