@@ -9,7 +9,7 @@ const norm = (s: string | null | undefined) => (s ?? '').replace(/[\s'-]/g, '').
 export interface FightRankingInfo {
   /** 이름·서버가 맞는 플레이어의 로그 점수 (없으면 null) */
   rankPercent: number | null
-  /** 그 전투에 증강 기원사가 있었는지 (칠흑의 힘·예지로 DPS 가 크게 오른다) */
+  /** 그 전투에 증강 기원사가 있었는지 (증강이 늘려 준 피해는 WCL 이 이미 빼고 집계하므로 참고용) */
   hasAugmentation: boolean
 }
 
