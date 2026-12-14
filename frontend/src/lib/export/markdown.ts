@@ -108,6 +108,21 @@ function castTimes(b: Json): Map<number, number[]> {
 }
 
 /** 전투 물약 버프인지. 스킬 이름은 언어마다 달라 아이콘 파일 이름으로 본다 (영약 'flask' 는 뺀다). */
+function hasSupport(b: Json): boolean {
+  const s = b.player?.supportDamage
+  return Boolean(s && (s.taken > 0 || s.given > 0))
+}
+
+function supportText(b: Json): string {
+  const s = b.player?.supportDamage
+  const sec = b.fight.durationMs / 1000
+  if (!s || !sec || (!s.taken && !s.given)) return '없음'
+  const parts = []
+  if (s.taken) parts.push(`${fmtNum(s.taken / sec)} 받음 (DPS 에서 뺌)`)
+  if (s.given) parts.push(`${fmtNum(s.given / sec)} 줌 (내 DPS 에 포함)`)
+  return parts.join(', ')
+}
+
 export function isPotion(buff: Json): boolean {
   const icon = String(buff.icon ?? '').toLowerCase()
   return icon.includes('potion') && !icon.includes('flask')
@@ -179,7 +194,12 @@ export function render(logs: ExportLog[], metric = 'dps', sections?: string[] | 
       "- 버프는 건 사람으로 나눴습니다. '내 버프'는 내가(소환수 포함) 건 버프입니다. 다른 플레이어가 건 버프는 " +
       '블러드 계열·마력 주입 같은 주요 외부 버프만 적고, 힐러의 지속 치유 같은 나머지는 뺐습니다. ' +
       "전투 내내 유지된 영약·음식·공대 버프는 '상시 버프'에 이름만 적었습니다.\n" +
-      '- 물약은 버프 기록으로 셉니다. 0:00.0(전투 전)은 전투 시작 전에 먹은 물약입니다.',
+      '- 물약은 버프 기록으로 셉니다. 0:00.0(전투 전)은 전투 시작 전에 먹은 물약입니다.' +
+      (metric === 'dps' && logs.some((l) => hasSupport(l.bundle))
+        ? "\n- 증강 기원사가 칠흑의 힘·예지 등으로 늘려 준 피해는 Warcraft Logs가 받은 사람의 피해에서 빼고 기원사의 피해에 넣습니다. " +
+          "이 자료의 피해·DPS(스킬별 표 포함)도 이미 뺀 값이고, 뺀 양은 비교 조건의 '증강 기여분'에 적었습니다. " +
+          '마력 주입 같은 다른 외부 버프는 빼지 않습니다.'
+        : ''),
   )
 
   out.push('\n## 비교 조건\n')
@@ -249,6 +269,11 @@ function conditions(logs: ExportLog[], metric: string, names: Names): string {
     row('인원', (_, b) => b.fight.size || '-'),
     row('블러드 (공대 조건)', (_, b) => buffTimes(b, LUST_IDS, names).join(', ') || '없음'),
     row('주요 외부 버프', (_, b) => buffTimes(b, MAJOR_EXTERNAL_IDS, names).join(', ') || '없음'),
+  )
+  if (metric === 'dps' && logs.some((l) => hasSupport(l.bundle))) {
+    rows.push(row('증강 기여분 (WCL이 이미 뺀 DPS)', (_, b) => supportText(b)))
+  }
+  rows.push(
     row('물약', (_, b) => potionTimes(b).map(timeWithPrepull).join(', ') || '없음'),
     row('사망 횟수', (_, b) => b.deaths.length),
   )

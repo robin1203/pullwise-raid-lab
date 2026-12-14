@@ -74,6 +74,20 @@ function tableData(table: unknown): Json {
   return {}
 }
 
+async function supportFor(wcl: WclClient, code: string, fightId: number, actorId: number): Promise<{ taken: number; given: number }> {
+  try {
+    const data = await wcl.query(
+      queries.REPORT_FIGHT_ROSTER,
+      { code, fightId, dataType: 'DamageDone' },
+      { cacheTtl: REPORT_TTL },
+    )
+    const entry = (tableData(data.reportData?.report?.totals).entries ?? []).find((e: Json) => e.id === actorId)
+    return { taken: entry?.totalRDPSTaken || 0, given: entry?.totalRDPSGiven || 0 }
+  } catch {
+    return { taken: 0, given: 0 }
+  }
+}
+
 export function summarizeDamage(table: unknown): Json[] {
   const rows = (tableData(table).entries ?? []).map((e: Json) => ({
     id: e.guid ?? null,
@@ -188,6 +202,10 @@ export async function loadLog(
   const abilityNames: Record<string, string> = {}
   for (const a of master.abilities ?? []) if (a.gameID != null) abilityNames[a.gameID] = a.name
   const damage = summarizeDamage(pr.damage)
+  // 증강 기원사의 기여분: WCL 은 칠흑의 힘·예지 등으로 늘어난 피해를 받은 사람의 피해에서 빼고(taken)
+  // 기원사의 피해에 더한다(given). 표의 피해·DPS 는 이미 반영된 값이다.
+  // 스킬별 값을 더하면 일부가 빠져서, 전투 전체 표의 플레이어 합계를 쓴다 (같은 전투 같은 특성 탭과 같은 요청).
+  const supportDamage = await supportFor(wcl, code, fightId, player.id)
   const healing = summarizeDamage(pr.healing)
   const buffs = summarizeBuffs(pr.buffs, start, buffOrigins(buffEvents, ownIds))
   const deaths = summarizeDeaths(pr.deaths, player.id, start)
@@ -236,6 +254,7 @@ export async function loadLog(
       spec: (details.specs ?? []).map((s: Json) => s.spec ?? '').join(', ') || null,
       role: details.role ?? null,
       itemLevel: details.maxItemLevel || details.minItemLevel || null,
+      supportDamage,
       stats,
       gear: (info.gear ?? [])
         .filter((g: Json) => g.id)

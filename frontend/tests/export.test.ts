@@ -145,6 +145,15 @@ describe('Markdown', () => {
     expect(md).not.toContain('| 부위 | 아이템 |')
   })
 
+  it('증강 기여분', async () => {
+    const a: any = await load()
+    expect(render([{ role: 'A', meta: {}, bundle: a }], 'dps')).not.toContain('증강 기여분')
+    const b = { ...a, report: { ...a.report, code: 'OtherReport01' }, player: { ...a.player, supportDamage: { taken: 6_000_000, given: 0 } } }
+    const md = render([{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }], 'dps')
+    expect(md).toContain('| 증강 기여분 (WCL이 이미 뺀 DPS) | 없음 | 50,000 받음 (DPS 에서 뺌) |')
+    expect(md).toContain('받은 사람의 피해에서 빼고')
+  })
+
   it('반지·장신구는 같은 아이템끼리 맞춘다', () => {
     const m = (o: Record<number, number>) => new Map(Object.entries(o).map(([k, id]) => [Number(k), { id }]))
     const a = m({ 12: 1, 13: 2, 10: 7 })

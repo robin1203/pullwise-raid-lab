@@ -207,7 +207,7 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
                     <td>
                       {c.label} <span className="muted">{c.region}</span>
                       {parses[keyOf(c)]?.hasAugmentation && (
-                        <span className="badge-aug" title="이 전투에 증강 기원사가 있었습니다 (칠흑의 힘·예지로 DPS 가 오릅니다)">
+                        <span className="badge-aug" title="이 전투에 증강 기원사가 있었습니다. 증강이 늘려 준 피해는 WCL 이 이미 DPS·점수에서 빼고 집계합니다">
                           증강
                         </span>
                       )}
