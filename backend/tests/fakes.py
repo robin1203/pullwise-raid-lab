@@ -155,8 +155,8 @@ class FakeWcl:
             return {"worldData": {"encounter": {"id": v["encounterId"], "name": "Boss One",
                     "characterRankings": {"page": page, "hasMorePages": page < 2, "count": len(rows),
                                           "rankings": rows}}}}
-        from tests.report_fakes import answer_rename, answer_report
-        report = answer_report(op, v) or answer_rename(op, v)
+        from tests.report_fakes import answer_english, answer_rename, answer_report
+        report = answer_report(op, v) or answer_rename(op, v) or answer_english(op, v)
         if report is not None:
             return report
         if op == "RateLimit":

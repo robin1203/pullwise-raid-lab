@@ -251,3 +251,17 @@ query ReportFightRoster($code: String!, $fightId: Int!, $dataType: TableDataType
   }
 }
 """
+
+
+# 한국어·영어가 아닌 로그(중국어 등)의 스킬·장비 이름을 영어로 받는다
+REPORT_ENGLISH_NAMES = """
+query ReportEnglishNames($code: String!, $fightId: Int!, $start: Float, $end: Float) {
+  reportData {
+    report(code: $code) {
+      masterData(translate: true) { abilities { gameID name } }
+      players: playerDetails(fightIDs: [$fightId], startTime: $start, endTime: $end,
+                             includeCombatantInfo: true, translate: true)
+    }
+  }
+}
+"""

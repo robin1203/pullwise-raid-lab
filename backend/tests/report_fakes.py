@@ -44,7 +44,21 @@ PLAYER = {
              "bands": [{"startTime": FIGHT_START + 5_000, "endTime": FIGHT_START + 20_000},
                        {"startTime": FIGHT_START + 60_000, "endTime": FIGHT_START + 75_000}]},
             {"name": "야생의 징표", "guid": 1126, "totalUptime": 120_000, "totalUses": 1,
+             "abilityIcon": "spell_nature_regeneration.jpg",
              "bands": [{"startTime": FIGHT_START, "endTime": FIGHT_START + 120_000}]},
+            {"name": "무너진 태양의 영약", "guid": 1235111, "totalUptime": 120_000, "totalUses": 1,
+             "abilityIcon": "inv_12_profession_alchemy_flask_sindoreipotion_red--.jpg",
+             "bands": [{"startTime": FIGHT_START, "endTime": FIGHT_START + 120_000}]},
+            {"name": "피의 욕망", "guid": 2825, "totalUptime": 40_000, "totalUses": 1,
+             "abilityIcon": "spell_nature_bloodlust.jpg",
+             "bands": [{"startTime": FIGHT_START + 7_000, "endTime": FIGHT_START + 47_000}]},
+            {"name": "무모함의 물약", "guid": 1236994, "totalUptime": 50_000, "totalUses": 2,
+             "abilityIcon": "inv_12_profession_alchemy_voidpotion_red.jpg",
+             "bands": [{"startTime": FIGHT_START, "endTime": FIGHT_START + 20_000},
+                       {"startTime": FIGHT_START + 90_000, "endTime": FIGHT_START + 120_000}]},
+            {"name": "소생", "guid": 139, "totalUptime": 30_000, "totalUses": 3,
+             "abilityIcon": "spell_holy_renew.jpg",
+             "bands": [{"startTime": FIGHT_START + 30_000, "endTime": FIGHT_START + 60_000}]},
         ]}},
         "deaths": {"data": {"entries": [
             {"name": "민트포도팩", "id": 15, "timestamp": FIGHT_START + 90_000,
@@ -55,7 +69,7 @@ PLAYER = {
             "dps": [{"name": "민트포도팩", "id": 15, "specs": [{"spec": "Havoc"}], "minItemLevel": 327,
                      "maxItemLevel": 327, "potionUse": 2, "healthstoneUse": 1,
                      "combatantInfo": {"stats": {"Agility": {"min": 2467, "max": 2467}},
-                                       "gear": [{"id": 1, "slot": 0, "name": "투구", "itemLevel": 321,
+                                       "gear": [{"id": 271537, "slot": 0, "name": "투구", "itemLevel": 321,
                                                  "permanentEnchantName": "투구 마부"}]}}],
             "healers": [],
         }}},
@@ -69,8 +83,17 @@ CASTS = [
     {"timestamp": FIGHT_START + 3_000, "type": "cast", "sourceID": 15, "abilityGameID": 188499},
     {"timestamp": FIGHT_START + 4_000, "type": "cast", "sourceID": 15, "abilityGameID": 188499},
 ]
+# Buffs 이벤트: sourceID 는 버프를 건 쪽 (15 = 나, 28·30 = 다른 플레이어)
+BUFF_EVENTS = [
+    {"timestamp": FIGHT_START + 5_000, "type": "applybuff", "sourceID": 15, "targetID": 15, "abilityGameID": 162264},
+    {"timestamp": FIGHT_START + 7_000, "type": "applybuff", "sourceID": 30, "targetID": 15, "abilityGameID": 2825},
+    {"timestamp": FIGHT_START + 20_000, "type": "removebuff", "sourceID": 15, "targetID": 15, "abilityGameID": 1236994},
+    {"timestamp": FIGHT_START + 30_000, "type": "applybuff", "sourceID": 28, "targetID": 15, "abilityGameID": 139},
+]
 ENEMY_CASTS = [
     {"timestamp": FIGHT_START + 10_000, "type": "cast", "sourceID": 67, "abilityGameID": 900001},
+    {"timestamp": FIGHT_START + 10_020, "type": "cast", "sourceID": 67, "abilityGameID": 900001},
+    {"timestamp": FIGHT_START + 10_040, "type": "cast", "sourceID": 67, "abilityGameID": 900001},
     {"timestamp": FIGHT_START + 11_000, "type": "cast", "sourceID": 70, "abilityGameID": 900002},
 ]
 
@@ -110,6 +133,9 @@ def answer_report(op: str, v: dict):
         assert v["actorId"] == 15
         return PLAYER
     if op == "ReportEvents":
+        if v.get("dataType") == "Buffs":
+            assert v.get("sourceId") == 15
+            return {"reportData": {"report": {"events": {"data": BUFF_EVENTS, "nextPageTimestamp": None}}}}
         events = CASTS if v.get("sourceId") == 15 else ENEMY_CASTS
         # 두 페이지로 나눠 페이지 넘김을 시험한다
         half = len(events) // 2
@@ -132,4 +158,17 @@ def answer_rename(op: str, v: dict):
         return RECENT
     if op == "ReportPlayers":
         return NEW_REPORT_PLAYERS
+    return None
+
+
+ENGLISH = {"reportData": {"report": {
+    "masterData": {"abilities": [{"gameID": 198013, "name": "Eye Beam"}, {"gameID": 32182, "name": "Heroism"}]},
+    "players": {"data": {"playerDetails": {"dps": [{"id": 15, "combatantInfo": {"gear": [
+        {"id": 271537, "slot": 0, "name": "Relentless Stare", "permanentEnchantName": "Enchant Helm"}]}}]}}},
+}}}
+
+
+def answer_english(op: str, v: dict):
+    if op == "ReportEnglishNames":
+        return ENGLISH
     return None

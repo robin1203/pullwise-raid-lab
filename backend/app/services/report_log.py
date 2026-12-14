@@ -9,6 +9,7 @@ from typing import Any
 from app.wcl import queries
 from app.wcl.client import WclClient, WclError
 
+KOREAN_LANGS = ("kr", "ko", "kokr", "ko-kr")
 REPORT_TTL = 30 * 24 * 3600  # 지난 로그는 바뀌지 않으므로 오래 캐시한다
 MAX_EVENT_PAGES = 50
 
@@ -110,13 +111,31 @@ def summarize_damage(table: Any, key: str = "total") -> list[dict[str, Any]]:
     return rows
 
 
-def summarize_buffs(table: Any, fight_start: float) -> list[dict[str, Any]]:
+def buff_origins(events: list[dict[str, Any]], own_ids: set[int]) -> dict[int, str]:
+    """버프 ID → 'self'(내가 건 것) / 'external'(다른 사람이 건 것).
+
+    Buffs 이벤트를 sourceID(버프를 받은 대상)로 걸러 받으면, 각 이벤트의 sourceID 는 버프를 건 쪽이다.
+    전투 전에 걸려 끝까지 유지된 버프(영약, 음식, 공대 버프)는 이벤트가 없어 여기에 나오지 않는다.
+    """
+    appliers: dict[int, set[int]] = {}
+    for e in events:
+        if e.get("abilityGameID") is None:
+            continue
+        appliers.setdefault(e["abilityGameID"], set()).add(e.get("sourceID"))
+    return {k: "self" if v & own_ids else "external" for k, v in appliers.items()}
+
+
+def summarize_buffs(
+    table: Any, fight_start: float, origins: dict[int, str] | None = None
+) -> list[dict[str, Any]]:
     rows = []
     for a in _table_data(table).get("auras") or []:
         rows.append(
             {
                 "id": a.get("guid"),
                 "name": a.get("name"),
+                "icon": a.get("abilityIcon"),
+                "origin": (origins or {}).get(a.get("guid"), "unknown"),
                 "uptimeMs": a.get("totalUptime") or 0,
                 "uses": a.get("totalUses") or 0,
                 "bands": [
@@ -186,8 +205,26 @@ async def load_log(
 
     casts = await _events(wcl, code, fight, dataType="Casts", sourceId=player["id"])
     enemy_casts = await _events(wcl, code, fight, dataType="Casts", hostility="Enemies")
+    # Buffs 이벤트의 sourceID 필터는 '버프를 받은 대상'이다 (공식 API 실측, 2026-12)
+    buff_events = await _events(wcl, code, fight, dataType="Buffs", sourceId=player["id"])
+
+    lang = (master.get("lang") or "").lower()
+    english: dict[str, Any] = {}
+    if lang and lang not in KOREAN_LANGS and lang != "en":
+        english = (
+            await wcl.query(
+                queries.REPORT_ENGLISH_NAMES,
+                {"code": code, "fightId": fight_id, "start": start, "end": end},
+                cache_ttl=REPORT_TTL,
+            )
+        )["reportData"]["report"]
+    english_details = find_player_details(english.get("players"), player["id"]) if english else {}
+    english_gear = {
+        g.get("slot"): g for g in (english_details.get("combatantInfo") or {}).get("gear") or []
+    }
 
     actor_by_id = {a["id"]: a for a in actors}
+    own_ids = {player["id"]} | {a["id"] for a in actors if a.get("petOwner") == player["id"]}
     boss_ids = {a["id"] for a in actors if a.get("subType") == "Boss"}
 
     details = find_player_details(pr.get("players"), player["id"])
@@ -201,7 +238,7 @@ async def load_log(
     }
     damage = summarize_damage(pr.get("damage"))
     healing = summarize_damage(pr.get("healing"))
-    buffs = summarize_buffs(pr.get("buffs"), start)
+    buffs = summarize_buffs(pr.get("buffs"), start, buff_origins(buff_events, own_ids))
     deaths = summarize_deaths(pr.get("deaths"), player["id"], start)
     # 마스터 데이터에 없는 스킬(장신구 효과 등)은 표에 적힌 이름으로 채운다
     for row in [*damage, *healing, *buffs, *(a for d in deaths for a in d["abilities"])]:
@@ -238,15 +275,16 @@ async def load_log(
             "spec": ", ".join(s.get("spec", "") for s in details.get("specs") or []) or None,
             "role": details.get("role"),
             "itemLevel": details.get("maxItemLevel") or details.get("minItemLevel"),
-            "potionUse": details.get("potionUse"),
-            "healthstoneUse": details.get("healthstoneUse"),
             "stats": {k: v.get("max") for k, v in (info.get("stats") or {}).items() if isinstance(v, dict)},
             "gear": [
                 {
                     "slot": g.get("slot"),
+                    "id": g.get("id"),
                     "name": g.get("name"),
+                    "nameEn": (english_gear.get(g.get("slot")) or {}).get("name"),
                     "itemLevel": g.get("itemLevel"),
-                    "enchant": g.get("permanentEnchantName"),
+                    "enchant": (english_gear.get(g.get("slot")) or {}).get("permanentEnchantName")
+                    or g.get("permanentEnchantName"),
                     "gems": len(g.get("gems") or []),
                     "setId": g.get("setID"),
                 }
@@ -256,6 +294,11 @@ async def load_log(
             "talentImportCode": talent_code,
         },
         "abilityNames": ability_names,
+        "abilityNamesEn": {
+            a["gameID"]: a["name"]
+            for a in ((english.get("masterData") or {}).get("abilities") or [])
+            if a.get("gameID") is not None
+        },
         "npcNames": {
             a["gameID"]: a["name"] for a in actors if a.get("type") == "NPC" and a.get("gameID")
         },

@@ -3,10 +3,11 @@ import { api } from '../api'
 import type { ExportResponse, Metric, SelectedLog } from '../types'
 
 const SECTIONS: { key: string; label: string; hint: string }[] = [
-  { key: 'skills', label: '스킬별 요약', hint: '시전 수, 분당 시전, 피해·치유와 비중' },
-  { key: 'buffs', label: '버프 가동', hint: '가동률과 쿨기형 버프 사용 구간' },
+  { key: 'skills', label: '스킬별 요약', hint: 'A·B 나란히: 분당 시전, 초당 피해(치유)와 차이, 비중' },
+  { key: 'cooldowns', label: '쿨기 사용 시점', hint: '분당 2회 이하로 쓴 스킬의 횟수·평균 간격·사용 시각' },
+  { key: 'buffs', label: '버프 가동', hint: '내가 건 버프 가동률, 블러드·물약 등 쿨기형 버프 구간' },
   { key: 'deaths', label: '사망', hint: '죽은 시각과 원인' },
-  { key: 'gear', label: '장비·특성·스탯', hint: '특성 가져오기 코드, 장비, 공대 구성' },
+  { key: 'gear', label: '장비·특성·스탯', hint: '장비·스탯 비교, 특성 가져오기 코드, 공대 구성' },
   { key: 'casts', label: '전체 시전 순서', hint: '가장 길다. 사이클 분석에 필요' },
   { key: 'boss', label: '보스 시전 타임라인', hint: '보스 기술 시점 (쿨기 타이밍 맥락)' },
 ]
