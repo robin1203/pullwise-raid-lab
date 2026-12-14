@@ -1,0 +1,242 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api'
+import {
+  bracketLabel,
+  formatAmount,
+  formatBracket,
+  formatDate,
+  formatDuration,
+  signed,
+} from '../format'
+import type { BracketKind, Character, Kill, KillQuery, ReferenceCandidate, SelectedLog } from '../types'
+import { CharacterSearch } from './CharacterSearch'
+import { KillTable } from './KillTable'
+
+interface Props {
+  region: string
+  mine: { character: Character; kill: Kill }
+  baseQuery: KillQuery
+  kind: BracketKind
+  selected: SelectedLog | null
+  onSelect: (log: SelectedLog | null) => void
+}
+
+type Mode = 'rankings' | 'search'
+
+/**
+ * 참고 로그 고르기.
+ * - 랭킹에서: 내 킬과 같은 보스·난이도·직업·특성의 랭킹을 전투 시간·템렙(단수)이 비슷한 순으로.
+ * - 직접 검색: 공대원 등 아는 캐릭터의 같은 보스 킬.
+ */
+export function ReferencePicker({ region, mine, baseQuery, kind, selected, onSelect }: Props) {
+  const [mode, setMode] = useState<Mode>('rankings')
+  return (
+    <div>
+      <div className="tabs">
+        <button type="button" className={mode === 'rankings' ? 'active' : ''} onClick={() => setMode('rankings')}>
+          랭킹에서 고르기
+        </button>
+        <button type="button" className={mode === 'search' ? 'active' : ''} onClick={() => setMode('search')}>
+          캐릭터 직접 검색
+        </button>
+      </div>
+      {mode === 'rankings' ? (
+        <RankingCandidates region={region} mine={mine} baseQuery={baseQuery} kind={kind} selected={selected} onSelect={onSelect} />
+      ) : (
+        <DirectSearch region={region} mine={mine} baseQuery={baseQuery} selected={selected} onSelect={onSelect} />
+      )}
+    </div>
+  )
+}
+
+function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }: Props) {
+  const [scope, setScope] = useState<'all' | 'region'>('all')
+  const [sort, setSort] = useState<'similar' | 'rank'>('similar')
+  const [pages, setPages] = useState(2)
+  const [rows, setRows] = useState<ReferenceCandidate[] | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const classId = mine.character.classId
+  const spec = mine.kill.spec
+  const key = JSON.stringify([mine.kill.reportCode, mine.kill.fightId, scope, sort, pages, baseQuery.metric, baseQuery.difficulty])
+
+  useEffect(() => {
+    if (!classId || !spec) return
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    api
+      .references({
+        encounterId: mine.kill.encounterId,
+        classId,
+        spec,
+        difficulty: baseQuery.difficulty,
+        metric: baseQuery.metric,
+        region: scope === 'region' ? region : null,
+        pages,
+        refDurationMs: mine.kill.durationMs,
+        refBracket: mine.kill.bracket,
+        kind,
+        sort,
+      })
+      .then((r) => !cancelled && setRows(r.candidates))
+      .catch((e) => !cancelled && setError((e as Error).message))
+      .finally(() => !cancelled && setLoading(false))
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  if (!classId || !spec) return <p className="error">내 캐릭터의 직업·특성을 알 수 없어 랭킹을 찾을 수 없습니다.</p>
+
+  return (
+    <div>
+      <p className="muted">
+        {mine.kill.encounterName} · {mine.character.className} {spec} 랭킹 · 기준: 내 킬 {formatDuration(mine.kill.durationMs)},{' '}
+        {bracketLabel(kind)} {formatBracket(kind, mine.kill.bracket)}
+      </p>
+      <div className="controls">
+        <label>
+          범위
+          <select value={scope} onChange={(e) => setScope(e.target.value as 'all' | 'region')}>
+            <option value="all">전체 지역</option>
+            <option value="region">{region}만</option>
+          </select>
+        </label>
+        <label>
+          정렬
+          <select value={sort} onChange={(e) => setSort(e.target.value as 'similar' | 'rank')}>
+            <option value="similar">조건이 비슷한 순</option>
+            <option value="rank">랭킹 순</option>
+          </select>
+        </label>
+        <label>
+          가져올 범위
+          <select value={pages} onChange={(e) => setPages(Number(e.target.value))}>
+            <option value={1}>상위 100명</option>
+            <option value={2}>상위 200명</option>
+            <option value={5}>상위 500명</option>
+          </select>
+        </label>
+      </div>
+      {loading && <p className="muted">랭킹을 불러오는 중…</p>}
+      {error && <div className="error">{error}</div>}
+      {!loading && rows && rows.length === 0 && <p className="muted">랭킹 기록이 없습니다.</p>}
+      {!loading && rows && rows.length > 0 && (
+        <div className="table-wrap tall">
+          <table>
+            <thead>
+              <tr>
+                <th />
+                <th>순위</th>
+                <th>캐릭터</th>
+                <th>{baseQuery.metric.toUpperCase()}</th>
+                <th>전투 시간</th>
+                <th>시간 차</th>
+                <th>{bracketLabel(kind)}</th>
+                <th>차이</th>
+                <th>날짜</th>
+                <th>로그</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((c) => {
+                const isSel = selected?.reportCode === c.reportCode && selected?.fightId === c.fightId
+                const pick = () =>
+                  onSelect({
+                    characterLabel: `${c.label} (${c.region})`,
+                    encounterId: mine.kill.encounterId,
+                    encounterName: mine.kill.encounterName,
+                    reportCode: c.reportCode,
+                    fightId: c.fightId,
+                    url: c.url,
+                    startTime: c.startTime,
+                    durationMs: c.durationMs,
+                    amount: c.amount,
+                    bracket: c.bracket,
+                    spec: c.spec,
+                  })
+                return (
+                  <tr key={`${c.reportCode}-${c.fightId}-${c.name}`} className={isSel ? 'selected' : ''} onClick={pick}>
+                    <td>
+                      <input type="radio" checked={isSel} onChange={pick} />
+                    </td>
+                    <td className="num">{c.rank}</td>
+                    <td>
+                      {c.label} <span className="muted">{c.region}</span>
+                    </td>
+                    <td className="num">{formatAmount(c.amount)}</td>
+                    <td className="num">{formatDuration(c.durationMs)}</td>
+                    <td className="num">{signed(c.similarity.durationDiffPct, '%')}</td>
+                    <td className="num">{formatBracket(kind, c.bracket)}</td>
+                    <td className="num">{signed(c.similarity.bracketDiff)}</td>
+                    <td>{formatDate(c.startTime)}</td>
+                    <td>
+                      <a href={c.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
+                        WCL
+                      </a>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DirectSearch({
+  region,
+  mine,
+  baseQuery,
+  selected,
+  onSelect,
+}: Omit<Props, 'kind'>) {
+  const [character, setCharacter] = useState<Character | null>(null)
+  const query: KillQuery = { ...baseQuery, encounterId: mine.kill.encounterId, days: null }
+  const selectedKill: Kill | null =
+    selected && character && selected.characterLabel === character.label
+      ? ({ reportCode: selected.reportCode, fightId: selected.fightId } as Kill)
+      : null
+
+  return (
+    <div>
+      <p className="muted">같은 보스({mine.kill.encounterName})·난이도의 킬만 보여 줍니다.</p>
+      <CharacterSearch
+        region={region}
+        selected={character}
+        onSelect={(c) => {
+          setCharacter(c)
+          onSelect(null)
+        }}
+        placeholder="참고할 캐릭터명"
+      />
+      {character && (
+        <KillTable
+          character={character}
+          query={query}
+          selected={selectedKill}
+          onSelect={(k) =>
+            onSelect({
+              characterLabel: character.label,
+              encounterId: k.encounterId,
+              encounterName: k.encounterName,
+              reportCode: k.reportCode,
+              fightId: k.fightId,
+              url: k.url,
+              startTime: k.startTime,
+              durationMs: k.durationMs,
+              amount: k.amount,
+              bracket: k.bracket,
+              spec: k.spec,
+            })
+          }
+        />
+      )}
+    </div>
+  )
+}
