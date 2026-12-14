@@ -260,3 +260,14 @@ query CurrentUserCharacters {
   }
 }
 `
+
+/** 한 전투의 로그 점수(rankPercent). 랭킹 목록에는 점수가 없어서 리포트마다 따로 받는다 */
+export const REPORT_FIGHT_RANKINGS = `
+query ReportFightRankings($code: String!, $fightId: Int!, $metric: ReportRankingMetricType) {
+  reportData {
+    report(code: $code) {
+      rankings(fightIDs: [$fightId], playerMetric: $metric)
+    }
+  }
+}
+`

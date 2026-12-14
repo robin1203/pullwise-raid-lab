@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import {
   bracketLabel,
@@ -6,6 +6,8 @@ import {
   formatBracket,
   formatDate,
   formatDuration,
+  formatPercent,
+  parseClass,
   signed,
 } from '../format'
 import type { BracketKind, Character, FightMate, Kill, KillQuery, ReferenceCandidate, SelectedLog } from '../types'
@@ -118,6 +120,8 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, loadedRegions])
 
+  const { wrap, keyOf, parses } = useVisibleParses(loading ? null : rows, baseQuery.metric)
+
   if (!classId || !spec) return <p className="error">내 캐릭터의 직업·특성을 알 수 없어 랭킹을 찾을 수 없습니다.</p>
 
   return (
@@ -151,12 +155,12 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
       {error && <div className="error">{error}</div>}
       {!loading && rows && rows.length === 0 && <p className="muted">랭킹 기록이 없습니다.</p>}
       {!loading && rows && rows.length > 0 && (
-        <div className="table-wrap tall">
+        <div className="table-wrap tall" ref={wrap}>
           <table>
             <thead>
               <tr>
                 <th />
-                <th title={regionsQuery.length > 1 ? '지역 안에서의 순위' : undefined}>순위</th>
+                <th title="Warcraft Logs 로그 점수. 화면에 보이는 행만 불러온다">점수</th>
                 <th>캐릭터</th>
                 <th>{baseQuery.metric.toUpperCase()}</th>
                 <th>전투 시간</th>
@@ -189,11 +193,16 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
                     spec: c.spec,
                   })
                 return (
-                  <tr key={`${c.reportCode}-${c.fightId}-${c.name}`} className={isSel ? 'selected' : ''} onClick={pick}>
+                  <tr
+                    key={`${c.reportCode}-${c.fightId}-${c.name}`}
+                    className={isSel ? 'selected' : ''}
+                    onClick={pick}
+                    data-parse-key={keyOf(c)}
+                  >
                     <td>
                       <input type="radio" checked={isSel} onChange={pick} />
                     </td>
-                    <td className="num">{c.rank}</td>
+                    <ParseCell value={parses[keyOf(c)]} rank={c.rank} region={regionsQuery.length > 1 ? c.region : null} />
                     <td>
                       {c.label} <span className="muted">{c.region}</span>
                     </td>
@@ -403,5 +412,80 @@ function DirectSearch({
         />
       )}
     </div>
+  )
+}
+
+const PARSE_CONCURRENCY = 4
+
+/**
+ * 표에서 화면에 보이는 행의 로그 점수만 받아 온다.
+ * 랭킹 목록에는 점수가 없어 한 명마다 리포트 rankings 를 따로 불러야 해서(약 2포인트), 전부 받으면 사용량이 크다.
+ */
+function useVisibleParses(rows: ReferenceCandidate[] | null, metric: string) {
+  const [parses, setParses] = useState<Record<string, number | null>>({})
+  const wrap = useRef<HTMLDivElement>(null)
+  const requested = useRef(new Set<string>())
+  const queue = useRef<ReferenceCandidate[]>([])
+  const running = useRef(0)
+  const keyOf = (c: ReferenceCandidate) => `${metric}|${c.reportCode}|${c.fightId}|${c.name}|${c.server}`
+
+  useEffect(() => {
+    if (!rows || !wrap.current) return
+    const byKey = new Map(rows.map((c) => [keyOf(c), c]))
+    let alive = true
+    const pump = () => {
+      while (alive && running.current < PARSE_CONCURRENCY && queue.current.length) {
+        const c = queue.current.shift()!
+        const k = keyOf(c)
+        running.current++
+        api
+          .parse({ reportCode: c.reportCode, fightId: c.fightId, metric, name: c.name, server: c.server })
+          .catch(() => null)
+          .then((v) => setParses((p) => ({ ...p, [k]: v })))
+          .finally(() => {
+            running.current--
+            pump()
+          })
+      }
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const k = (e.target as HTMLElement).dataset.parseKey
+          const c = k ? byKey.get(k) : undefined
+          if (!e.isIntersecting || !c || requested.current.has(k!)) continue
+          requested.current.add(k!)
+          queue.current.push(c)
+        }
+        pump()
+      },
+      { root: wrap.current, rootMargin: '200px 0px' },
+    )
+    wrap.current.querySelectorAll('[data-parse-key]').forEach((el) => observer.observe(el))
+    return () => {
+      alive = false
+      observer.disconnect()
+      // 아직 보내지 않은 요청은 버리고, 다음에 보이면 다시 넣는다
+      for (const c of queue.current) requested.current.delete(keyOf(c))
+      queue.current = []
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, metric])
+
+  return { wrap, keyOf, parses }
+}
+
+function ParseCell({ value, rank, region }: { value: number | null | undefined; rank: number; region: string | null }) {
+  const title = `랭킹 ${rank}위${region ? ` (${region} 안에서)` : ''}`
+  if (value === undefined)
+    return (
+      <td className="num muted" title={title}>
+        …
+      </td>
+    )
+  return (
+    <td className={`num ${parseClass(value)}`} title={title}>
+      {formatPercent(value)}
+    </td>
   )
 }

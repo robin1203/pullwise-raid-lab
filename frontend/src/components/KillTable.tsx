@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import { bracketLabel, formatAmount, formatBracket, formatDate, formatDuration, formatPercent } from '../format'
+import { bracketLabel, formatAmount, formatBracket, formatDate, formatDuration, formatPercent, parseClass } from '../format'
 import type { BracketKind, Character, Kill, KillQuery } from '../types'
 
 interface Props {
@@ -74,7 +74,7 @@ export function KillTable({ character, query, selected, onSelect }: Props) {
                 </td>
                 <td>{formatDate(k.startTime)}</td>
                 <td>{k.encounterName}</td>
-                <td className="num">{formatPercent(k.rankPercent)}</td>
+                <td className={`num ${parseClass(k.rankPercent)}`}>{formatPercent(k.rankPercent)}</td>
                 <td className="num">{formatAmount(k.amount)}</td>
                 <td className="num">{formatDuration(k.durationMs)}</td>
                 <td className="num">{formatBracket(kind, k.bracket)}</td>

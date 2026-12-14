@@ -10,6 +10,7 @@ import { Catalog, specSlug } from './lib/services/catalog'
 import { characterKills, searchCharacters } from './lib/services/characters'
 import { referenceCandidatesByRegion } from './lib/services/references'
 import { fightRoster, myCharacters } from './lib/services/me'
+import { fightParse } from './lib/services/parses'
 import { fightMates } from './lib/services/fightMates'
 import { loadLog } from './lib/services/reportLog'
 import { exportFilename, render } from './lib/export/markdown'
@@ -153,6 +154,10 @@ export const api = {
     })
     return myCharactersPromise
   },
+
+  /** 랭킹 후보 한 명의 로그 점수 */
+  parse: (p: { reportCode: string; fightId: number; metric: string; name: string; server: string | null }) =>
+    run<number | null>(() => fightParse(wcl, p.reportCode, p.fightId, p.metric, p.name, p.server)),
 
   /** 한 전투에 있던 플레이어 전원 */
   fightRoster: (reportCode: string, fightId: number) =>

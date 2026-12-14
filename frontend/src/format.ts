@@ -42,3 +42,15 @@ export function signed(n: number | null | undefined, suffix = ''): string {
   if (n === 0) return `±0${suffix}`
   return `${n > 0 ? '+' : ''}${n}${suffix}`
 }
+
+/** Warcraft Logs 의 점수 색 구간 */
+export function parseClass(n: number | null | undefined): string {
+  if (n === null || n === undefined) return ''
+  if (n >= 100) return 'parse-gold'
+  if (n >= 99) return 'parse-pink'
+  if (n >= 95) return 'parse-orange'
+  if (n >= 75) return 'parse-purple'
+  if (n >= 50) return 'parse-blue'
+  if (n >= 25) return 'parse-green'
+  return 'parse-gray'
+}
