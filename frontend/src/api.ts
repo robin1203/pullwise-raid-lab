@@ -10,7 +10,7 @@ import { Catalog, specSlug } from './lib/services/catalog'
 import { characterKills, searchCharacters } from './lib/services/characters'
 import { referenceCandidatesByRegion } from './lib/services/references'
 import { fightRoster, myCharacters } from './lib/services/me'
-import { fightParse } from './lib/services/parses'
+import { fightRankingInfo, type FightRankingInfo } from './lib/services/parses'
 import { fightMates } from './lib/services/fightMates'
 import { loadLog } from './lib/services/reportLog'
 import { exportFilename, render } from './lib/export/markdown'
@@ -61,7 +61,14 @@ export const api = {
       const items = []
       for (const { role, log } of logs) {
         const bundle = await loadLog(wcl, log.reportCode, log.fightId, log.name, log.server, log.characterId)
-        items.push({ role, meta: { amount: log.amount, rankPercent: log.rankPercent }, bundle })
+        // 랭킹·같은 전투에서 고른 B 는 점수를 모르므로 리포트 rankings 에서 채운다
+        let rankPercent = log.rankPercent
+        if (rankPercent == null) {
+          rankPercent = await fightRankingInfo(wcl, log.reportCode, log.fightId, metric, bundle.player.nameInReport ?? log.name, log.server)
+            .then((r) => r.rankPercent)
+            .catch(() => null)
+        }
+        items.push({ role, meta: { amount: log.amount, rankPercent }, bundle })
       }
       const markdown = render(items, metric, sections)
       return { filename: exportFilename(items), markdown, chars: markdown.length }
@@ -157,7 +164,7 @@ export const api = {
 
   /** 랭킹 후보 한 명의 로그 점수 */
   parse: (p: { reportCode: string; fightId: number; metric: string; name: string; server: string | null }) =>
-    run<number | null>(() => fightParse(wcl, p.reportCode, p.fightId, p.metric, p.name, p.server)),
+    run<FightRankingInfo>(() => fightRankingInfo(wcl, p.reportCode, p.fightId, p.metric, p.name, p.server)),
 
   /** 한 전투에 있던 플레이어 전원 */
   fightRoster: (reportCode: string, fightId: number) =>

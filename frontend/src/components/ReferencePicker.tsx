@@ -13,6 +13,7 @@ import {
 import type { BracketKind, Character, FightMate, Kill, KillQuery, ReferenceCandidate, SelectedLog } from '../types'
 import { CharacterSearch, type NamedPlayer } from './CharacterSearch'
 import { RegionPicker } from './RegionPicker'
+import type { FightRankingInfo } from '../lib/services/parses'
 import { saveRegions, savedRegions } from '../prefs'
 import { KillTable } from './KillTable'
 
@@ -202,9 +203,14 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
                     <td>
                       <input type="radio" checked={isSel} onChange={pick} />
                     </td>
-                    <ParseCell value={parses[keyOf(c)]} rank={c.rank} region={regionsQuery.length > 1 ? c.region : null} />
+                    <ParseCell info={parses[keyOf(c)]} rank={c.rank} region={regionsQuery.length > 1 ? c.region : null} />
                     <td>
                       {c.label} <span className="muted">{c.region}</span>
+                      {parses[keyOf(c)]?.hasAugmentation && (
+                        <span className="badge-aug" title="이 전투에 증강 기원사가 있었습니다 (칠흑의 힘·예지로 DPS 가 오릅니다)">
+                          증강
+                        </span>
+                      )}
                     </td>
                     <td className="num">{formatAmount(c.amount)}</td>
                     <td className="num">{formatDuration(c.durationMs)}</td>
@@ -422,7 +428,7 @@ const PARSE_CONCURRENCY = 4
  * 랭킹 목록에는 점수가 없어 한 명마다 리포트 rankings 를 따로 불러야 해서(약 2포인트), 전부 받으면 사용량이 크다.
  */
 function useVisibleParses(rows: ReferenceCandidate[] | null, metric: string) {
-  const [parses, setParses] = useState<Record<string, number | null>>({})
+  const [parses, setParses] = useState<Record<string, FightRankingInfo | null>>({})
   const wrap = useRef<HTMLDivElement>(null)
   const requested = useRef(new Set<string>())
   const queue = useRef<ReferenceCandidate[]>([])
@@ -475,8 +481,9 @@ function useVisibleParses(rows: ReferenceCandidate[] | null, metric: string) {
   return { wrap, keyOf, parses }
 }
 
-function ParseCell({ value, rank, region }: { value: number | null | undefined; rank: number; region: string | null }) {
+function ParseCell({ info, rank, region }: { info: FightRankingInfo | null | undefined; rank: number; region: string | null }) {
   const title = `랭킹 ${rank}위${region ? ` (${region} 안에서)` : ''}`
+  const value = info === undefined ? undefined : (info?.rankPercent ?? null)
   if (value === undefined)
     return (
       <td className="num muted" title={title}>
