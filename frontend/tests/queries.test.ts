@@ -18,6 +18,6 @@ describe('모든 쿼리가 공식 스키마에 맞는다', () => {
     expect(validate(schema, parse(query)).map((e) => e.message)).toEqual([])
   })
   it('쿼리를 빠짐없이 검사한다', () => {
-    expect(Object.keys(all).length).toBe(16)
+    expect(Object.keys(all).length).toBe(17)
   })
 })

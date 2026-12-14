@@ -57,6 +57,8 @@ export function logout(): void {
   localStorage.removeItem(TOKEN_KEY)
 }
 
+export const SCOPES = 'view-user-profile'
+
 /** Warcraft Logs 로그인 화면으로 보낸다 */
 export async function startLogin(clientId: string): Promise<void> {
   const verifier = randomString(48)
@@ -69,6 +71,8 @@ export async function startLogin(clientId: string): Promise<void> {
     state,
     redirect_uri: redirectUri(),
     response_type: 'code',
+    // 로그인한 사람의 '내 캐릭터' 목록(userData.currentUser.characters)을 읽는 권한
+    scope: SCOPES,
   })
   window.location.assign(`${AUTHORIZE_URL}?${params}`)
 }

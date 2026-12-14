@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { codeChallenge, finishLogin, getToken, logout, TOKEN_URL } from '../src/lib/wcl/auth'
+import { AUTHORIZE_URL, codeChallenge, finishLogin, getToken, logout, startLogin, TOKEN_URL } from '../src/lib/wcl/auth'
 
 class MemoryStorage {
   items = new Map<string, string>()
@@ -16,7 +16,7 @@ class MemoryStorage {
 
 function fakeWindow(href: string) {
   const win = {
-    location: { href, origin: new URL(href).origin },
+    location: { href, origin: new URL(href).origin, assign: vi.fn() },
     history: { replaceState: vi.fn() },
   }
   vi.stubGlobal('window', win)
@@ -28,6 +28,31 @@ function fakeWindow(href: string) {
 describe('PKCE', () => {
   it('code_challenge 는 RFC 7636 부록 B 예시와 같다', async () => {
     expect(await codeChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM')
+  })
+})
+
+describe('startLogin', () => {
+  beforeEach(() => vi.stubEnv('BASE_URL', '/pullwise-raid-lab/'))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('PKCE 값과 캐릭터 목록 권한을 붙여 로그인 화면으로 보낸다', async () => {
+    const win = fakeWindow('https://me.github.io/pullwise-raid-lab/')
+    await startLogin('CID')
+    const url = new URL(win.location.assign.mock.calls[0][0])
+    expect(url.origin + url.pathname).toBe(AUTHORIZE_URL)
+    const pending = JSON.parse(sessionStorage.getItem('pullwise.pkce')!)
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: 'CID',
+      code_challenge: await codeChallenge(pending.verifier),
+      code_challenge_method: 'S256',
+      state: pending.state,
+      redirect_uri: 'https://me.github.io/pullwise-raid-lab/',
+      response_type: 'code',
+      scope: 'view-user-profile',
+    })
   })
 })
 

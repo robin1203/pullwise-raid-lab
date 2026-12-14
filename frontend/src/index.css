@@ -28,9 +28,9 @@ header p { margin: 0 0 4px; }
 .badge.b { background: var(--accent-b); }
 .settings, .controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
 .controls { margin: 8px 0; }
-label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+label, .field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
 label.inline { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
-select, input[type='text'] { background: #0f1218; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; min-width: 120px; }
+select, input[type='text'], .multi > button { background: #0f1218; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; min-width: 120px; }
 input[type='text'] { width: 240px; }
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .panels .card { margin-top: 16px; min-width: 0; }
@@ -41,8 +41,19 @@ input[type='text'] { width: 240px; }
 .dropdown { position: absolute; z-index: 10; top: 36px; left: 0; width: 360px; max-height: 320px; overflow: auto; list-style: none; margin: 0; padding: 4px; background: #1d212b; border: 1px solid var(--line); border-radius: 8px; }
 .dropdown li { padding: 2px; }
 .dropdown li.muted { padding: 8px; }
-.dropdown button { width: 100%; text-align: left; display: flex; justify-content: space-between; gap: 8px; background: none; border: 0; color: var(--text); padding: 8px; border-radius: 6px; cursor: pointer; font: inherit; }
-.dropdown button:hover { background: #2a3040; }
+.dropdown .group { padding: 6px 8px 2px; font-size: 12px; color: var(--muted); }
+.dropdown .option { display: flex; align-items: center; border-radius: 6px; }
+.dropdown .option.active { background: #2a3040; }
+.dropdown button.pick { flex: 1; text-align: left; display: flex; justify-content: space-between; gap: 8px; background: none; border: 0; color: var(--text); padding: 8px; cursor: pointer; font: inherit; }
+button.star { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; padding: 4px 8px; }
+button.star.on { color: #f5c542; }
+.chip button.star { padding: 0 0 0 6px; }
+.multi { position: relative; }
+.multi > button { min-width: 140px; text-align: left; }
+.multi .panel { position: absolute; z-index: 10; top: calc(100% + 4px); left: 0; min-width: 200px; padding: 6px; background: #1d212b; border: 1px solid var(--line); border-radius: 8px; }
+.multi .panel label { flex-direction: row; align-items: center; gap: 8px; padding: 6px; color: var(--text); font-size: 14px; cursor: pointer; border-radius: 6px; }
+.multi .panel label:hover { background: #2a3040; }
+.multi .panel hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .table-wrap { overflow: auto; max-height: 360px; border: 1px solid var(--line); border-radius: 8px; }
 .table-wrap.tall { max-height: 480px; }
 table { width: 100%; border-collapse: collapse; }

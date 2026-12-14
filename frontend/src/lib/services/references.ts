@@ -99,3 +99,26 @@ export async function referenceCandidates(wcl: WclClient, q: ReferenceQuery): Pr
   }
   return { encounterId: q.encounterId, encounterName, hasMorePages: hasMore, candidates }
 }
+
+/**
+ * 여러 지역의 랭킹을 지역마다 따로 받아 합친다 (regions 가 비면 전체 지역 랭킹 하나).
+ * 순위는 지역 안의 순위이고, 랭킹 순으로 볼 때는 지역이 섞이므로 점수(DPS/HPS) 순으로 놓는다.
+ */
+export async function referenceCandidatesByRegion(wcl: WclClient, q: ReferenceQuery, serverRegions: string[]): Promise<Json> {
+  if (serverRegions.length <= 1) return referenceCandidates(wcl, { ...q, serverRegion: serverRegions[0] ?? null })
+  const results = []
+  for (const serverRegion of serverRegions) results.push(await referenceCandidates(wcl, { ...q, serverRegion }))
+  const candidates: Json[] = results.flatMap((r) => r.candidates)
+  const byAmount = (a: Json, b: Json) => (b.amount ?? 0) - (a.amount ?? 0)
+  if (q.sort === 'similar' && (q.refDurationMs || q.refBracket != null)) {
+    candidates.sort((a, b) => a.similarity.score - b.similarity.score || byAmount(a, b))
+  } else {
+    candidates.sort(byAmount)
+  }
+  return {
+    encounterId: q.encounterId,
+    encounterName: results.find((r) => r.encounterName)?.encounterName ?? null,
+    hasMorePages: results.some((r) => r.hasMorePages),
+    candidates,
+  }
+}

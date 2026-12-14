@@ -247,3 +247,16 @@ export function characterEncounterRankings(encounterCount: number): string {
     `${varDefs}) {\n  characterData {\n    character(id: $characterId) {\n      ${CHARACTER_FIELDS}\n${fields}\n    }\n  }\n}\n`
   )
 }
+
+/** 로그인한 사람이 Warcraft Logs 에서 '내 캐릭터'로 등록(claim)한 캐릭터. view-user-profile 권한이 필요하다. */
+export const CURRENT_USER_CHARACTERS = `
+query CurrentUserCharacters {
+  userData {
+    currentUser {
+      id
+      name
+      characters { id name level classID hidden server { name slug region { slug compactName } } }
+    }
+  }
+}
+`

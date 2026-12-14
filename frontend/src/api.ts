@@ -8,7 +8,8 @@ import { getToken, logout, USER_API_URL } from './lib/wcl/auth'
 import * as queries from './lib/wcl/queries'
 import { Catalog, specSlug } from './lib/services/catalog'
 import { characterKills, searchCharacters } from './lib/services/characters'
-import { referenceCandidates } from './lib/services/references'
+import { referenceCandidatesByRegion } from './lib/services/references'
+import { fightRoster, myCharacters } from './lib/services/me'
 import { fightMates } from './lib/services/fightMates'
 import { loadLog } from './lib/services/reportLog'
 import { exportFilename, render } from './lib/export/markdown'
@@ -113,7 +114,8 @@ export const api = {
     spec: string
     difficulty: number | null
     metric: string
-    region: string | null
+    /** 랭킹을 볼 지역 (KR, US, ...). 비우면 전체 지역 */
+    regions: string[]
     pages: number
     refDurationMs: number | null
     refBracket: number | null
@@ -122,20 +124,41 @@ export const api = {
   }) =>
     run<ReferencesResponse>(async () => {
       const cls = await catalog.classById(p.classId)
-      const serverRegion = p.region ? (await catalog.region(p.region)).slug : null
-      return (await referenceCandidates(wcl, {
+      const serverRegions = []
+      for (const r of p.regions) serverRegions.push((await catalog.region(r)).slug)
+      return (await referenceCandidatesByRegion(wcl, {
         encounterId: p.encounterId,
         difficulty: p.difficulty,
         metric: p.metric,
         classSlug: cls?.slug ?? null,
         specSlug: specSlug(cls, p.spec),
-        serverRegion,
+        serverRegion: null,
         partition: null,
         pages: Math.min(Math.max(p.pages, 1), 5),
         refDurationMs: p.refDurationMs,
         refBracket: p.refBracket,
         kind: p.kind,
         sort: p.sort,
-      })) as ReferencesResponse
+      }, serverRegions)) as ReferencesResponse
     }),
+
+  /** 로그인한 사람의 캐릭터 (한 번 받은 결과를 화면이 닫힐 때까지 쓴다) */
+  myCharacters: () => {
+    myCharactersPromise ??= run(async () => {
+      const r = await myCharacters(wcl, catalog)
+      return { ...r, characters: r.characters as Character[] }
+    }).catch((e) => {
+      myCharactersPromise = null
+      throw e
+    })
+    return myCharactersPromise
+  },
+
+  /** 한 전투에 있던 플레이어 전원 */
+  fightRoster: (reportCode: string, fightId: number) =>
+    run<{ name: string; server: string | null; className: string | null }[]>(
+      () => fightRoster(wcl, reportCode, fightId) as Promise<{ name: string; server: string | null; className: string | null }[]>,
+    ),
 }
+
+let myCharactersPromise: Promise<{ characters: Character[]; needsRelogin: boolean }> | null = null

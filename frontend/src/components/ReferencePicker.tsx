@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api'
 import {
   bracketLabel,
@@ -9,7 +9,9 @@ import {
   signed,
 } from '../format'
 import type { BracketKind, Character, FightMate, Kill, KillQuery, ReferenceCandidate, SelectedLog } from '../types'
-import { CharacterSearch } from './CharacterSearch'
+import { CharacterSearch, type NamedPlayer } from './CharacterSearch'
+import { RegionPicker } from './RegionPicker'
+import { saveRegions, savedRegions } from '../prefs'
 import { KillTable } from './KillTable'
 
 interface Props {
@@ -56,7 +58,15 @@ export function ReferencePicker({ region, mine, baseQuery, kind, selected, onSel
 }
 
 function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }: Props) {
-  const [scope, setScope] = useState<'all' | 'region'>('all')
+  // 랭킹을 볼 지역: 내 캐릭터의 지역을 맨 앞에, 기본으로 고른다 (마지막에 고른 것을 기억한다)
+  const home = mine.character.region || region
+  const [loadedRegions, setAllRegions] = useState<string[] | null>(null)
+  const allRegions = loadedRegions ?? [home]
+  const [scope, setScopeState] = useState<string[]>(() => savedRegions() ?? [home])
+  const setScope = (r: string[]) => {
+    setScopeState(r)
+    saveRegions(r)
+  }
   const [sort, setSort] = useState<'similar' | 'rank'>('similar')
   const [pages, setPages] = useState(2)
   const [rows, setRows] = useState<ReferenceCandidate[] | null>(null)
@@ -65,10 +75,23 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
 
   const classId = mine.character.classId
   const spec = mine.kill.spec
-  const key = JSON.stringify([mine.kill.reportCode, mine.kill.fightId, scope, sort, pages, baseQuery.metric, baseQuery.difficulty])
+  // 고른 지역이 전부면 지역마다 나누지 않고 전체 랭킹 하나를 본다
+  const shown = allRegions.filter((r) => scope.includes(r))
+  const regionsQuery = allRegions.length > 1 && shown.length === allRegions.length ? [] : shown.length ? shown : [home]
+  const key = JSON.stringify([mine.kill.reportCode, mine.kill.fightId, regionsQuery, sort, pages, baseQuery.metric, baseQuery.difficulty])
 
   useEffect(() => {
-    if (!classId || !spec) return
+    api
+      .regions()
+      .then((list) => {
+        const codes = list.map((r) => r.compactName)
+        setAllRegions([home, ...codes.filter((c) => c !== home)])
+      })
+      .catch(() => setAllRegions([home]))
+  }, [home])
+
+  useEffect(() => {
+    if (!classId || !spec || !loadedRegions) return
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -79,7 +102,7 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
         spec,
         difficulty: baseQuery.difficulty,
         metric: baseQuery.metric,
-        region: scope === 'region' ? region : null,
+        regions: regionsQuery,
         pages,
         refDurationMs: mine.kill.durationMs,
         refBracket: mine.kill.bracket,
@@ -93,7 +116,7 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
+  }, [key, loadedRegions])
 
   if (!classId || !spec) return <p className="error">내 캐릭터의 직업·특성을 알 수 없어 랭킹을 찾을 수 없습니다.</p>
 
@@ -104,13 +127,10 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
         {bracketLabel(kind)} {formatBracket(kind, mine.kill.bracket)}
       </p>
       <div className="controls">
-        <label>
+        <div className="field">
           범위
-          <select value={scope} onChange={(e) => setScope(e.target.value as 'all' | 'region')}>
-            <option value="all">전체 지역</option>
-            <option value="region">{region}만</option>
-          </select>
-        </label>
+          <RegionPicker regions={allRegions} home={home} value={shown.length ? shown : [home]} onChange={setScope} />
+        </div>
         <label>
           정렬
           <select value={sort} onChange={(e) => setSort(e.target.value as 'similar' | 'rank')}>
@@ -119,7 +139,7 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
           </select>
         </label>
         <label>
-          가져올 범위
+          가져올 수{regionsQuery.length > 1 ? ' (지역마다)' : ''}
           <select value={pages} onChange={(e) => setPages(Number(e.target.value))}>
             <option value={1}>상위 100명</option>
             <option value={2}>상위 200명</option>
@@ -136,7 +156,7 @@ function RankingCandidates({ region, mine, baseQuery, kind, selected, onSelect }
             <thead>
               <tr>
                 <th />
-                <th>순위</th>
+                <th title={regionsQuery.length > 1 ? '지역 안에서의 순위' : undefined}>순위</th>
                 <th>캐릭터</th>
                 <th>{baseQuery.metric.toUpperCase()}</th>
                 <th>전투 시간</th>
@@ -323,6 +343,19 @@ function DirectSearch({
   onSelect,
 }: Omit<Props, 'kind'>) {
   const [character, setCharacter] = useState<Character | null>(null)
+  const [roster, setRoster] = useState<NamedPlayer[]>([])
+  useEffect(() => {
+    let cancelled = false
+    const me = mine.character.name
+    api
+      .fightRoster(mine.kill.reportCode, mine.kill.fightId)
+      .then((list) => !cancelled && setRoster(list.filter((p) => p.name !== me)))
+      .catch(() => !cancelled && setRoster([]))
+    return () => {
+      cancelled = true
+    }
+  }, [mine.kill.reportCode, mine.kill.fightId, mine.character.name])
+  const extra = useMemo(() => ({ title: '내 킬과 같은 전투에 있던 공대원', players: roster }), [roster])
   const query: KillQuery = { ...baseQuery, encounterId: mine.kill.encounterId, days: null }
   const selectedKill: Kill | null =
     selected && character && selected.characterLabel === character.label
@@ -339,7 +372,9 @@ function DirectSearch({
           setCharacter(c)
           onSelect(null)
         }}
-        placeholder="참고할 캐릭터명"
+        placeholder="참고할 캐릭터명 (일부만 입력해도 후보가 나옵니다)"
+        extra={extra}
+        exclude={mine.character}
       />
       {character && (
         <KillTable
