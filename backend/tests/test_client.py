@@ -50,3 +50,24 @@ async def test_cache_avoids_second_request(fake, make_client):
     b = await wcl.query("query RateLimit { x }", cache_ttl=60)
     assert a == b
     assert len(fake.graphql_requests) == 1
+
+
+async def test_token_error_includes_oauth_error_code(make_client):
+    import httpx
+
+    from app.wcl.client import WclAuthError, WclClient
+    from tests.fakes import API_URL, TOKEN_URL
+
+    def handler(request):
+        return httpx.Response(401, json={"error": "invalid_client", "error_description": "Client authentication failed"})
+
+    wcl = WclClient("id", "bad", TOKEN_URL, API_URL, http=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    with pytest.raises(WclAuthError, match="HTTP 401, invalid_client: Client authentication failed"):
+        await wcl.query("query RateLimit { x }")
+
+
+def test_settings_strip_quotes_and_spaces():
+    from app.config import Settings
+
+    s = Settings(wcl_client_id=' "abc" ', wcl_client_secret="xyz\n")
+    assert (s.wcl_client_id, s.wcl_client_secret) == ("abc", "xyz")

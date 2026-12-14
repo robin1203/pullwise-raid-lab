@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +20,12 @@ class Settings(BaseSettings):
     wcl_token_url: str = "https://www.warcraftlogs.com/oauth/token"
     wcl_api_url: str = "https://www.warcraftlogs.com/api/v2/client"
     cache_dir: Path = REPO_ROOT / "data" / "cache"
+
+    @field_validator("wcl_client_id", "wcl_client_secret")
+    @classmethod
+    def _clean(cls, value: str) -> str:
+        """붙여 넣다 딸려 온 앞뒤 공백·따옴표를 지운다."""
+        return value.strip().strip("\"'").strip()
 
     @property
     def wcl_configured(self) -> bool:

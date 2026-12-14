@@ -30,6 +30,18 @@ class WclRateLimited(WclError):
     pass
 
 
+def _oauth_error(resp: httpx.Response) -> str:
+    """토큰 엔드포인트가 돌려준 OAuth 오류 코드(예: invalid_client)를 덧붙인다. 비밀값은 들어 있지 않다."""
+    try:
+        body = resp.json()
+    except ValueError:
+        return ""
+    if not isinstance(body, dict):
+        return ""
+    parts = [str(body[k]) for k in ("error", "error_description", "message") if body.get(k)]
+    return f", {': '.join(parts)}" if parts else ""
+
+
 class WclClient:
     def __init__(
         self,
@@ -69,7 +81,8 @@ class WclClient:
         )
         if resp.status_code != 200:
             raise WclAuthError(
-                f"토큰 발급 실패 (HTTP {resp.status_code}). 클라이언트 ID/시크릿을 확인하세요."
+                f"토큰 발급 실패 (HTTP {resp.status_code}{_oauth_error(resp)})."
+                " 클라이언트 ID/시크릿을 확인하세요."
             )
         body = resp.json()
         token = body.get("access_token")
