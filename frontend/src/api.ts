@@ -13,7 +13,7 @@ import { fightRoster, myCharacters } from './lib/services/me'
 import { fightRankingInfo, type FightRankingInfo } from './lib/services/parses'
 import { fightMates } from './lib/services/fightMates'
 import { loadLog } from './lib/services/reportLog'
-import { exportFilename, render } from './lib/export/markdown'
+import { exportFilename, highlights, render } from './lib/export/markdown'
 import type {
   Character,
   ExportResponse,
@@ -71,7 +71,7 @@ export const api = {
         items.push({ role, meta: { amount: log.amount, rankPercent }, bundle })
       }
       const markdown = render(items, metric, sections)
-      return { filename: exportFilename(items), markdown, chars: markdown.length }
+      return { filename: exportFilename(items), markdown, chars: markdown.length, highlights: highlights(items, metric) }
     }),
 
   status: () =>

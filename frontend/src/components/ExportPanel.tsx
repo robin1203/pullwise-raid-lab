@@ -109,6 +109,22 @@ export function ExportPanel({ mine, reference, metric }: Props) {
               {copied ? '복사했습니다' : '전체 복사'}
             </button>
           </div>
+          {result.highlights.length > 0 && (
+            <div className="highlights">
+              <h3>한눈에 보는 차이 (A → B)</h3>
+              {result.highlights.map((h) => (
+                <div key={h.title}>
+                  <div className="muted small">{h.title}</div>
+                  <ul>
+                    {h.items.map((i) => (
+                      <li key={i}>{i}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <p className="muted small">숫자만 뽑은 것입니다. 원인 판단은 자료를 붙여 넣은 AI에게 맡기세요.</p>
+            </div>
+          )}
           <details>
             <summary>미리 보기</summary>
             <pre className="preview">{result.markdown}</pre>

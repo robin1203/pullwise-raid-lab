@@ -85,3 +85,8 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); fon
 .parse-gold { color: #e5cc80; } .parse-pink { color: #e268a8; } .parse-orange { color: #ff8000; }
 .parse-purple { color: #a335ee; } .parse-blue { color: #0070ff; } .parse-green { color: #1eff00; } .parse-gray { color: #9d9d9d; }
 .badge-aug { margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: #3a2f12; color: #e5cc80; }
+.highlights { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #171b23; }
+.highlights h3 { margin: 0 0 8px; font-size: 15px; }
+.highlights ul { margin: 4px 0 10px; padding-left: 18px; }
+.highlights li { font-variant-numeric: tabular-nums; }
+.highlights .small { font-size: 12px; }

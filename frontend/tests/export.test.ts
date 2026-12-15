@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignPairs, exportFilename, render } from '../src/lib/export/markdown'
+import { alignPairs, exportFilename, highlights, render } from '../src/lib/export/markdown'
 import { fmtTime, safeFilename } from '../src/lib/export/format'
 import { findPlayer, loadLog } from '../src/lib/services/reportLog'
 import { WclError } from '../src/lib/wcl/client'
@@ -152,6 +152,23 @@ describe('Markdown', () => {
     const md = render([{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }], 'dps')
     expect(md).toContain('| 증강 기여분 (WCL이 이미 뺀 DPS) | 없음 | 50,000 받음 (DPS 에서 뺌) |')
     expect(md).toContain('받은 사람의 피해에서 빼고')
+  })
+
+  it('한눈에 보는 차이', async () => {
+    const a: any = await load()
+    expect(highlights([{ role: 'A', meta: {}, bundle: a }])).toEqual([])
+    const gear = a.player.gear.map((g: any, i: number) => (i === 0 ? { ...g, itemLevel: g.itemLevel + 13 } : g))
+    const b = { ...a, report: { ...a.report, code: 'OtherReport01' }, fight: { ...a.fight, durationMs: 60_000 }, player: { ...a.player, gear } }
+    const logs = [{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }]
+    const hs = highlights(logs, 'dps')
+    const by = Object.fromEntries(hs.map((h) => [h.title, h.items]))
+    expect(by['전체']).toEqual(['DPS: 33 → 67 (+33)', '전투 시간: 2:00.0 → 1:00.0 (-60초)', '분당 전체 시전 (APM): 1.5 → 3.0 (+1.5)'])
+    expect(by['초당 피해 차이가 큰 스킬'][0]).toBe('칼춤: 25 → 50 (+25)')
+    expect(by['템렙 차이가 큰 장비']).toEqual(['머리 투구: 321 → 334 (+13)'])
+    const md = render(logs, 'dps')
+    expect(md.indexOf('## 한눈에 보는 차이')).toBeLessThan(md.indexOf('## A·B 나란히 비교'))
+    expect(md).toContain('- 머리 투구: 321 → 334 (+13)')
+    expect(md).toContain('**공대 조건**')
   })
 
   it('반지·장신구는 같은 아이템끼리 맞춘다', () => {

@@ -129,6 +129,8 @@ export interface ExportResponse {
   filename: string
   markdown: string
   chars: number
+  /** 한눈에 보는 차이 (B 가 있을 때만) */
+  highlights: { title: string; items: string[] }[]
 }
 
 /** 같은 전투(풀)에 있던 플레이어 */

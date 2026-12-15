@@ -172,15 +172,22 @@ export function render(logs: ExportLog[], metric = 'dps', sections?: string[] | 
   out.push('(예시 문장입니다. 원하는 질문으로 고쳐 쓰세요.)\n')
   if (compare) {
     out.push(
-      `A와 B의 로그를 비교해서 A의 ${metricLabel}가 B보다 낮은 원인을 찾아 주세요. ` +
-        `'A·B 나란히 비교'의 스킬별 초당 ${amountLabel} 차이, 쿨기 사용 시점, 버프 가동률, 장비·스탯 차이를 근거로 들어 주세요. ` +
-        '블러드 시점이나 공대 구성처럼 A가 바꿀 수 없는 공대 조건 차이는 따로 구분하고, ' +
-        'A가 다음 전투에서 바꿀 점을 우선순위대로 알려 주세요.',
+      `A와 B의 로그를 비교해서 A의 ${metricLabel}가 B보다 낮은 원인을 찾아 주세요.\n\n` +
+        "1. '한눈에 보는 차이'에서 시작하되, 결론마다 'A·B 나란히 비교'나 플레이어별 상세의 숫자를 근거로 붙여 주세요.\n" +
+        '2. 원인을 **공대 조건**(전투 시간, 블러드, 외부 버프, 공대 구성처럼 A가 바꿀 수 없는 것), ' +
+        '**장비**(템렙, 장신구, 스탯), **운영**(시전 빈도, 쿨기 시점, 버프 가동률)으로 나누고, ' +
+        `각 원인이 ${metricLabel} 차이에서 대략 얼마를 차지하는지 숫자로 어림해 주세요.\n` +
+        '3. 스킬·특성의 효과는 이 로그의 패치 기준으로 판단해야 합니다. 효과를 확실히 모르는 스킬은 스킬 ID로 확인이 필요하다고 적고, ' +
+        '자료로 알 수 없는 것은 추측하지 말고 알 수 없다고 말해 주세요.\n' +
+        '4. 마지막에 A가 다음 전투에서 바꿀 점을 효과가 큰 순서로 3~5개, 바로 실천할 수 있는 문장으로 정리해 주세요.',
     )
   } else {
     out.push(
-      `이 로그를 보고 ${metricLabel}를 올리려면 무엇을 바꿔야 하는지, ` +
-        '시전 순서와 쿨기 사용 시점, 버프 가동률을 근거로 알려 주세요.',
+      `이 로그를 보고 ${metricLabel}를 올리려면 무엇을 바꿔야 하는지 알려 주세요.\n\n` +
+        '1. 시전 빈도, 쿨기 사용 시점, 버프 가동률, 장비를 근거로 들고, 근거가 된 숫자를 함께 적어 주세요.\n' +
+        '2. 스킬·특성의 효과는 이 로그의 패치 기준으로 판단해야 합니다. 효과를 확실히 모르는 스킬은 스킬 ID로 확인이 필요하다고 적고, ' +
+        '자료로 알 수 없는 것은 추측하지 말고 알 수 없다고 말해 주세요.\n' +
+        '3. 마지막에 다음 전투에서 바꿀 점을 효과가 큰 순서로 3~5개 정리해 주세요.',
     )
   }
 
@@ -211,6 +218,7 @@ export function render(logs: ExportLog[], metric = 'dps', sections?: string[] | 
     )
   }
 
+  if (compare) out.push(highlightSection(logs, metric))
   if (compare) out.push(comparison(logs, names, metric, secs))
   for (const log of logs) out.push(playerSection(log, names, metric, secs, compare))
 
@@ -412,6 +420,99 @@ function comparison(logs: ExportLog[], names: Names, metric: string, secs: strin
     ])
     out.push(table(['스탯', ...roles, '차이'], rows))
   }
+  return out.join('\n')
+}
+
+export interface Highlight {
+  title: string
+  items: string[]
+}
+
+const HIGHLIGHT_ROWS = 3
+
+/**
+ * 한눈에 보는 차이: 나란히 비교 표에서 차이가 큰 항목만 숫자로 뽑는다 (해석은 하지 않는다).
+ * 로그가 하나면 빈 목록.
+ */
+export function highlights(logs: ExportLog[], metric = 'dps'): Highlight[] {
+  if (logs.length < 2) return []
+  const names = new Names(logs.map((l) => l.bundle))
+  const a = logs[0].bundle
+  const b = logs[logs.length - 1].bundle
+  const metricLabel = metric.toUpperCase()
+  const arrow = (x: string, y: string, d: string) => `${x} → ${y} (${d})`
+  const out: Highlight[] = []
+
+  // 전체
+  const overall: string[] = []
+  const amount = (l: ExportLog) => (l.meta.amount ? l.meta.amount : dps(l.bundle, metric))
+  const [ma, mb] = [amount(logs[0]), amount(logs[logs.length - 1])]
+  if (ma && mb) overall.push(`${metricLabel}: ` + arrow(fmtNum(ma), fmtNum(mb), signed(mb - ma)))
+  const [ta, tb] = [a.fight.durationMs, b.fight.durationMs]
+  if (ta && tb && Math.abs(tb - ta) / ta >= 0.05) overall.push('전투 시간: ' + arrow(fmtTime(ta), fmtTime(tb), signed((tb - ta) / 1000, 0, '초')))
+  const [pa, pb] = [a.casts.length / minutes(a), b.casts.length / minutes(b)]
+  if (pa && Math.abs(pb - pa) / pa >= 0.05) overall.push('분당 전체 시전 (APM): ' + arrow(pa.toFixed(1), pb.toFixed(1), signed(pb - pa, 1)))
+  if (overall.length) out.push({ title: '전체', items: overall })
+
+  // 초당 피해(치유) 차이가 큰 스킬
+  const ps = (x: Json) => new Map<number, number>(amountRows(x, metric).map((r: Json) => [r.id, r.total / (seconds(x) || 1)]))
+  const [psa, psb] = [ps(a), ps(b)]
+  const totalA = sum([...psa.values()])
+  const skillRows = [...new Set([...psa.keys(), ...psb.keys()])]
+    .map((id) => ({ id, x: psa.get(id) ?? 0, y: psb.get(id) ?? 0 }))
+    .filter((r) => Math.abs(r.y - r.x) >= totalA * 0.03)
+    .sort((p, q) => Math.abs(q.y - q.x) - Math.abs(p.y - p.x) || p.id - q.id)
+    .slice(0, HIGHLIGHT_ROWS)
+    .map((r) => `${names.get(psa.has(r.id) ? a : b, r.id)}: ` + arrow(r.x ? fmtNum(r.x) : '-', r.y ? fmtNum(r.y) : '-', signed(r.y - r.x)))
+  if (skillRows.length) out.push({ title: `초당 ${metric === 'hps' ? '치유' : '피해'} 차이가 큰 스킬`, items: skillRows })
+
+  // 시전 빈도 차이가 큰 스킬 (분당)
+  const [ca, cb] = [castTimes(a), castTimes(b)]
+  const castRows = [...new Set([...ca.keys(), ...cb.keys()])]
+    .map((id) => ({ id, x: (ca.get(id)?.length ?? 0) / minutes(a), y: (cb.get(id)?.length ?? 0) / minutes(b) }))
+    .filter((r) => Math.abs(r.y - r.x) >= 0.3 && Math.abs(r.y - r.x) / Math.max(r.x, r.y) >= 0.15)
+    .sort((p, q) => Math.abs(q.y - q.x) - Math.abs(p.y - p.x) || p.id - q.id)
+    .slice(0, HIGHLIGHT_ROWS)
+    .map((r) => `${names.get(ca.has(r.id) ? a : b, r.id)}: ` + arrow(r.x ? r.x.toFixed(2) : '-', r.y ? r.y.toFixed(2) : '-', signed(r.y - r.x, 2)) + ' 회/분')
+  if (castRows.length) out.push({ title: '시전 빈도 차이가 큰 스킬', items: castRows })
+
+  // 가동률 차이가 큰 내 버프
+  const own = (x: Json) => new Map<number, number>(x.buffs.filter((f: Json) => f.origin === 'self').map((f: Json) => [f.id, uptime(x, f) * 100]))
+  const [ua, ub] = [own(a), own(b)]
+  const buffRows = [...new Set([...ua.keys(), ...ub.keys()])]
+    .map((id) => ({ id, x: ua.get(id) ?? 0, y: ub.get(id) ?? 0 }))
+    .filter((r) => Math.abs(r.y - r.x) >= 10)
+    .sort((p, q) => Math.abs(q.y - q.x) - Math.abs(p.y - p.x) || p.id - q.id)
+    .slice(0, HIGHLIGHT_ROWS)
+    .map((r) => `${names.get(ua.has(r.id) ? a : b, r.id)}: ` + arrow(ua.has(r.id) ? fmtPct(r.x) : '없음', ub.has(r.id) ? fmtPct(r.y) : '없음', signed(r.y - r.x, 1, '%p')))
+  if (buffRows.length) out.push({ title: '가동률 차이가 큰 내 버프', items: buffRows })
+
+  // 템렙이 다른 장비
+  const ga = new Map<number, Json>((a.player.gear ?? []).map((g: Json) => [g.slot, g]))
+  const gb = alignPairs(ga, new Map<number, Json>((b.player.gear ?? []).map((g: Json) => [g.slot, g])))
+  const gearRows = [...ga.keys()]
+    .filter((slot) => gb.has(slot) && ga.get(slot)!.itemLevel > 1 && gb.get(slot)!.itemLevel > 1)
+    .map((slot) => ({ slot, x: ga.get(slot)!, y: gb.get(slot)! }))
+    .filter((r) => Math.abs(r.y.itemLevel - r.x.itemLevel) >= 5)
+    .sort((p, q) => Math.abs(q.y.itemLevel - q.x.itemLevel) - Math.abs(p.y.itemLevel - p.x.itemLevel) || p.slot - q.slot)
+    .slice(0, HIGHLIGHT_ROWS)
+    .map((r) => {
+      const item = r.x.id === r.y.id ? names.item(r.x) : `${names.item(r.x)} / ${names.item(r.y)}`
+      return `${SLOT[r.slot] ?? r.slot} ${item}: ` + arrow(String(r.x.itemLevel), String(r.y.itemLevel), signed(r.y.itemLevel - r.x.itemLevel))
+    })
+  if (gearRows.length) out.push({ title: '템렙 차이가 큰 장비', items: gearRows })
+  return out
+}
+
+function highlightSection(logs: ExportLog[], metric: string): string {
+  const hs = highlights(logs, metric)
+  if (!hs.length) return ''
+  const roles = logs.map((l) => l.role)
+  const out = [
+    `\n## 한눈에 보는 차이\n`,
+    `아래 표들에서 차이가 큰 항목만 숫자로 뽑았습니다 (${roles[0]} → ${roles[roles.length - 1]}, 괄호는 차이). 원인 판단은 하지 않았습니다.`,
+  ]
+  for (const h of hs) out.push(`\n**${h.title}**\n\n` + h.items.map((i) => `- ${i}`).join('\n'))
   return out.join('\n')
 }
 
