@@ -10,6 +10,7 @@ const schema = buildClientSchema(raw.data ?? raw)
 const all: Record<string, string> = {
   ...Object.fromEntries(Object.entries(queries).filter(([, v]) => typeof v === 'string') as [string, string][]),
   'characterSearch(3)': queries.characterSearch(3),
+  'reportDebuffs(3)': queries.reportDebuffs(3),
   'characterEncounterRankings(4)': queries.characterEncounterRankings(4),
 }
 
@@ -18,6 +19,6 @@ describe('모든 쿼리가 공식 스키마에 맞는다', () => {
     expect(validate(schema, parse(query)).map((e) => e.message)).toEqual([])
   })
   it('쿼리를 빠짐없이 검사한다', () => {
-    expect(Object.keys(all).length).toBe(18)
+    expect(Object.keys(all).length).toBe(19)
   })
 })

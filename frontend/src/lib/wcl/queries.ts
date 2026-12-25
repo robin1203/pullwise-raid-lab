@@ -124,6 +124,7 @@ query ReportOverview($code: String!, $fightId: Int!) {
         friendlyPlayers
         friendlySpecs
         phaseTransitions { id startTime }
+        enemyNPCs { id }
       }
     }
   }
@@ -149,6 +150,29 @@ query ReportPlayer($code: String!, $fightId: Int!, $actorId: Int!, $start: Float
   }
 }
 `
+
+/**
+ * 내가 보스에게 건 약화 효과. 보스 수만큼 표를 한 요청에 담는다 (표 하나에 약 1포인트).
+ * 적의 Debuffs 표에서는 필터가 이름과 반대다: sourceID 가 효과가 걸린 대상, targetID 가 건 사람.
+ * 이름대로 넣으면 빈 표가 온다. 원본 이벤트로 계산한 시간과 맞는 것을 확인했다 (공식 API 실측, 2026-12).
+ */
+export function reportDebuffs(bosses: number): string {
+  const ids = Array.from({ length: bosses }, (_, i) => i)
+  return `
+query ReportDebuffs($code: String!, $fightId: Int!, $actorId: Int!, $start: Float, $end: Float, ${ids.map((i) => `$b${i}: Int!`).join(', ')}) {
+  reportData {
+    report(code: $code) {
+${ids
+  .map(
+    (i) => `      t${i}: table(fightIDs: [$fightId], dataType: Debuffs, hostilityType: Enemies, sourceID: $b${i}, targetID: $actorId,
+                startTime: $start, endTime: $end, translate: false)`,
+  )
+  .join('\n')}
+    }
+  }
+}
+`
+}
 
 export const REPORT_EVENTS = `
 query ReportEvents(

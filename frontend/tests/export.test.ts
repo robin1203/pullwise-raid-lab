@@ -238,6 +238,45 @@ describe('Markdown', () => {
     expect(render([{ role: 'A', meta: {}, bundle: p }], 'dps', ['cooldowns'])).not.toContain('P1')
   })
 
+  it('약화 효과', async () => {
+    const fake = new FakeWcl()
+    const ov = structuredClone(fx.OVERVIEW) as any
+    // 70 은 보스가 아니고, 68 은 다른 전투의 보스다
+    ov.reportData.report.masterData.actors.push({ id: 68, name: '다른 보스', type: 'NPC', subType: 'Boss', gameID: 9 })
+    ov.reportData.report.fights[0].enemyNPCs = [{ id: 67 }, { id: 70 }]
+    fake.overrides.ReportOverview = ov
+    fake.overrides.ReportDebuffs = {
+      reportData: { report: { t0: { data: { auras: [{ guid: 1490, name: '혼돈의 낙인', totalUptime: 90_000, totalUses: 4 }] } } } },
+    }
+    const get = (debuffs: boolean) => loadLog(fake.client(), 'AbCdEf123456', 6, '민트포도팩', '아즈샤라', null, { debuffs })
+    const a: any = await get(true)
+    const sent = fake.requests.find((r) => r.query.includes('ReportDebuffs'))!
+    // 대상이 sourceID, 건 사람이 targetID 자리에 들어간다
+    expect(sent.variables).toMatchObject({ b0: 67, actorId: 15 })
+    expect(sent.query).toContain('sourceID: $b0, targetID: $actorId')
+    expect(sent.query).not.toContain('$b1')
+    const one = render([{ role: 'A', meta: {}, bundle: a }], 'dps', ['debuffs'])
+    expect(one).toContain('| 보스 | 혼돈의 낙인 | 1490 | 75.0% | 4 |')
+
+    const b = { ...a, report: { ...a.report, code: 'OtherReport01' }, debuffs: [{ ...a.debuffs[0], actorId: 1, auras: [] }] }
+    const logs = [{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }]
+    const two = render(logs, 'dps', ['debuffs'])
+    expect(two).toContain('| 보스 | 혼돈의 낙인 | 1490 | 75.0% | - | -75.0%p | 4 | - |')
+    expect(two).toContain('- 혼돈의 낙인 (보스): 75.0% → 없음 (-75.0%p)')
+
+    // 섹션을 끄면 요청하지 않는다
+    fake.requests.length = 0
+    expect((await get(false)).debuffs).toBeNull()
+    expect(fake.requests.some((r) => r.query.includes('ReportDebuffs'))).toBe(false)
+  })
+
+  it('약화 효과를 받지 못하면 없음과 구분한다', async () => {
+    const a: any = await load()
+    const none = { ...a, debuffs: [] }
+    expect(render([{ role: 'A', meta: {}, bundle: none }], 'dps', ['debuffs'])).toContain('보스에게 건 약화 효과 없음')
+    expect(render([{ role: 'A', meta: {}, bundle: a }], 'dps', ['debuffs'])).toContain('- A의 약화 효과 정보를 불러오지 못했습니다.')
+  })
+
   it('한눈에 보는 차이', async () => {
     const a: any = await load()
     expect(highlights([{ role: 'A', meta: {}, bundle: a }])).toEqual([])

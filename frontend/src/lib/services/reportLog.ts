@@ -5,6 +5,7 @@
 import * as queries from '../wcl/queries'
 import { type Json, WclClient, WclError } from '../wcl/client'
 import { toCastEvents } from '../analysis/castEvents'
+import type { DebuffTarget } from '../analysis/debuffs'
 import { fightPhases } from '../analysis/phases'
 
 export const KOREAN_LANGS = ['kr', 'ko', 'kokr', 'ko-kr']
@@ -90,6 +91,43 @@ async function supportFor(wcl: WclClient, code: string, fightId: number, actorId
   }
 }
 
+// 한 요청에 담을 보스 수. 의회형 보스나 쐐기 던전도 보통 이 안에 든다
+const MAX_DEBUFF_BOSSES = 8
+
+/** 이 전투의 보스마다 내가 건 약화 효과. 받지 못하면 null (걸지 않은 것과 구분한다) */
+async function debuffsFor(wcl: WclClient, code: string, fight: Json, actors: Json[], actorId: number): Promise<DebuffTarget[] | null> {
+  const inFight = new Set<number>((fight.enemyNPCs ?? []).map((n: Json) => n.id))
+  const bosses = actors.filter((a) => a.subType === 'Boss' && inFight.has(a.id)).slice(0, MAX_DEBUFF_BOSSES)
+  if (!bosses.length) return []
+  try {
+    const data = await wcl.query(
+      queries.reportDebuffs(bosses.length),
+      {
+        code,
+        fightId: fight.id,
+        actorId,
+        start: fight.startTime,
+        end: fight.endTime,
+        ...Object.fromEntries(bosses.map((b, i) => [`b${i}`, b.id])),
+      },
+      { cacheTtl: REPORT_TTL },
+    )
+    return bosses.map((b, i) => ({
+      actorId: b.id,
+      gameId: b.gameID ?? null,
+      name: b.name ?? null,
+      auras: (tableData(data.reportData?.report?.[`t${i}`]).auras ?? []).map((a: Json) => ({
+        id: a.guid,
+        name: a.name ?? null,
+        uptimeMs: a.totalUptime || 0,
+        uses: a.totalUses || 0,
+      })),
+    }))
+  } catch {
+    return null
+  }
+}
+
 export function summarizeDamage(table: unknown): Json[] {
   const rows = (tableData(table).entries ?? []).map((e: Json) => ({
     id: e.guid ?? null,
@@ -160,6 +198,8 @@ export async function loadLog(
   name: string,
   server: string | null | undefined,
   characterId: number | null = null,
+  /** 약화 효과는 요청이 하나 더 들어서, 쓰지 않을 때는 받지 않는다 */
+  opts: { debuffs?: boolean } = {},
 ): Promise<LogBundle> {
   const ov = await wcl.query(queries.REPORT_OVERVIEW, { code, fightId }, { cacheTtl: REPORT_TTL })
   const report = ov.reportData?.report
@@ -208,11 +248,12 @@ export async function loadLog(
   // 기원사의 피해에 더한다(given). 표의 피해·DPS 는 이미 반영된 값이다.
   // 스킬별 값을 더하면 일부가 빠져서, 전투 전체 표의 플레이어 합계를 쓴다 (같은 전투 같은 특성 탭과 같은 요청).
   const supportDamage = await supportFor(wcl, code, fightId, player.id)
+  const debuffs = opts.debuffs ? await debuffsFor(wcl, code, fight, actors, player.id) : null
   const healing = summarizeDamage(pr.healing)
   const buffs = summarizeBuffs(pr.buffs, start, buffOrigins(buffEvents, ownIds))
   const deaths = summarizeDeaths(pr.deaths, player.id, start)
   // 마스터 데이터에 없는 스킬(장신구 효과 등)은 표에 적힌 이름으로 채운다
-  for (const row of [...damage, ...healing, ...buffs, ...deaths.flatMap((d) => d.abilities)]) {
+  for (const row of [...damage, ...healing, ...buffs, ...deaths.flatMap((d) => d.abilities), ...(debuffs ?? []).flatMap((t) => t.auras as Json[])]) {
     if (row.id != null && row.name && !(row.id in abilityNames)) abilityNames[row.id] = row.name
   }
 
@@ -289,6 +330,7 @@ export async function loadLog(
     damage,
     healing,
     buffs,
+    debuffs,
     deaths,
     bossCasts: enemyCasts
       .filter((e) => e.type === 'cast' && bossIds.has(e.sourceID))

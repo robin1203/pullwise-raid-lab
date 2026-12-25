@@ -4,6 +4,7 @@ import { KOREAN_LANGS } from '../services/reportLog'
 import { type CancelledCastSummary, cancelledCasts } from '../analysis/cancelledCasts'
 import { type CastGap, type CastGapSummary, castGaps } from '../analysis/castGaps'
 import { type CooldownWindow, collapseRepeats, cooldownWindows } from '../analysis/cooldownWindows'
+import { type DebuffRow, debuffRows } from '../analysis/debuffs'
 import { type FightPhase, phaseAt } from '../analysis/phases'
 import { csvBlock, fmtDate, fmtNum, fmtPct, fmtTime, signed, table } from './format'
 
@@ -13,6 +14,7 @@ export const SECTIONS: Record<string, string> = {
   cooldowns: '쿨기 사용 시점',
   activity: '시전 공백·취소',
   buffs: '버프 가동',
+  debuffs: '약화 효과',
   windows: '쿨기 구간 안의 시전',
   deaths: '사망',
   gear: '장비·특성·스탯',
@@ -208,6 +210,51 @@ const gapsOf = (b: Json): CastGapSummary =>
 const cancelsOf = (b: Json): CancelledCastSummary => cancelledCasts(b.castEvents ?? [], b.deaths.map((d: Json) => d.t))
 
 const secText = (ms: number) => `${(ms / 1000).toFixed(1)}초`
+
+const DEBUFF_GUIDE =
+  '\n- 약화 효과는 내가 직접 보스에게 건 것만 적었습니다. 소환수가 건 것과 보스가 아닌 적은 뺐습니다. ' +
+  '가동률은 전투 전체 시간 대비라서, 잠깐만 나오는 보스는 낮게 나옵니다. 횟수에는 갱신도 들어갑니다.'
+
+const debuffRowsOf = (logs: ExportLog[]): DebuffRow[] =>
+  debuffRows(logs.map((l) => ({ durationMs: l.bundle.fight.durationMs || 0, targets: l.bundle.debuffs ?? [] })))
+
+/** 약화 효과 행의 대상·효과 이름 */
+function debuffNames(logs: ExportLog[], r: DebuffRow, names: Names): { target: string; aura: string } {
+  const owner = logs[r.uptime.findIndex((u) => u != null)].bundle
+  const target = owner.debuffs.find((t: Json) => t.gameId === r.gameId && t.auras.some((a: Json) => a.id === r.id))
+  return { target: names.npc({ sourceGameId: r.gameId, source: target?.name }), aura: names.get(owner, r.id) }
+}
+
+function debuffSection(logs: ExportLog[], names: Names): string {
+  const roles = logs.map((l) => l.role)
+  const compare = logs.length > 1
+  const last = logs.length - 1
+  const out = ['\n### 내가 보스에게 건 약화 효과\n']
+  const missing = logs.filter((l) => !l.bundle.debuffs).map((l) => l.role)
+  const pct = (u: number | null) => (u == null ? '-' : fmtPct(u * 100))
+  const rows = debuffRowsOf(logs)
+  if (rows.length) {
+    out.push(
+      table(
+        [
+          '대상',
+          '약화 효과',
+          'ID',
+          ...roles.map((r) => (compare ? `가동률 ${r}` : '가동률')),
+          ...(compare ? ['차이'] : []),
+          ...roles.map((r) => (compare ? `횟수 ${r}` : '횟수')),
+        ],
+        rows.map((r) => {
+          const n = debuffNames(logs, r, names)
+          const diff = missing.length ? '-' : signed(((r.uptime[last] ?? 0) - (r.uptime[0] ?? 0)) * 100, 1, '%p')
+          return [n.target, n.aura, r.id, ...r.uptime.map(pct), ...(compare ? [diff] : []), ...r.uses.map((u) => u ?? '-')]
+        }),
+      ),
+    )
+  } else if (!missing.length) out.push('보스에게 건 약화 효과 없음')
+  if (missing.length) out.push(`${rows.length ? '\n' : ''}- ${missing.join('·')}의 약화 효과 정보를 불러오지 못했습니다.`)
+  return out.join('\n')
+}
 
 const phasesOf = (b: Json, secs: string[]): FightPhase[] => (secs.includes('phases') ? (b.fight.phases ?? []) : [])
 
@@ -406,6 +453,7 @@ export function render(logs: ExportLog[], metric = 'dps', sections?: string[] | 
         ? '\n- [P1] 같은 표시는 그 시각의 보스 페이즈입니다. 이름과 시작 시각은 비교 조건에 있고, P1-2 는 같은 페이즈가 두 번째로 나온 것입니다.'
         : '') +
       (secs.includes('activity') ? GAP_GUIDE : '') +
+      (secs.includes('debuffs') ? DEBUFF_GUIDE : '') +
       (secs.includes('windows') ? WINDOW_GUIDE : ''),
   )
 
@@ -565,6 +613,7 @@ function comparison(logs: ExportLog[], names: Names, metric: string, secs: strin
 
   if (secs.includes('cooldowns')) out.push(cooldownTable(logs, names, secs))
   if (secs.includes('activity')) out.push(activitySection(logs, names, secs))
+  if (secs.includes('debuffs')) out.push(debuffSection(logs, names))
   if (secs.includes('windows')) out.push(windowSection(logs, names))
 
   if (secs.includes('buffs')) {
@@ -695,6 +744,22 @@ export function highlights(logs: ExportLog[], metric = 'dps', sections: string[]
     .slice(0, HIGHLIGHT_ROWS)
     .map((r) => `${names.get(ua.has(r.id) ? a : b, r.id)}: ` + arrow(ua.has(r.id) ? fmtPct(r.x) : '없음', ub.has(r.id) ? fmtPct(r.y) : '없음', signed(r.y - r.x, 1, '%p')))
   if (buffRows.length) out.push({ title: '가동률 차이가 큰 내 버프', items: buffRows })
+
+  // 가동률 차이가 큰 약화 효과 (버프와 같은 기준)
+  if (sections.includes('debuffs') && a.debuffs && b.debuffs) {
+    const pair = [logs[0], logs[logs.length - 1]]
+    const debuffItems = debuffRowsOf(pair)
+      .map((r) => ({ r, x: (r.uptime[0] ?? 0) * 100, y: (r.uptime[1] ?? 0) * 100 }))
+      .filter((d) => Math.abs(d.y - d.x) >= 10)
+      .sort((p, q) => Math.abs(q.y - q.x) - Math.abs(p.y - p.x) || p.r.id - q.r.id)
+      .slice(0, HIGHLIGHT_ROWS)
+      .map(({ r, x, y }) => {
+        const n = debuffNames(pair, r, names)
+        const text = (u: number | null, v: number) => (u == null ? '없음' : fmtPct(v))
+        return `${n.aura} (${n.target}): ` + arrow(text(r.uptime[0], x), text(r.uptime[1], y), signed(y - x, 1, '%p'))
+      })
+    if (debuffItems.length) out.push({ title: '가동률 차이가 큰 약화 효과', items: debuffItems })
+  }
 
   // 템렙이 다른 장비
   const ga = new Map<number, Json>((a.player.gear ?? []).map((g: Json) => [g.slot, g]))
@@ -827,6 +892,7 @@ function playerSection(log: ExportLog, names: Names, metric: string, secs: strin
 
   if (secs.includes('cooldowns') && !compare) out.push(cooldownTable([log], names, secs))
   if (secs.includes('activity') && !compare) out.push(activitySection([log], names, secs))
+  if (secs.includes('debuffs') && !compare) out.push(debuffSection([log], names))
   if (secs.includes('windows') && !compare) out.push(windowSection([log], names))
 
   if (secs.includes('buffs')) {

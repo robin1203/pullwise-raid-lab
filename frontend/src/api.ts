@@ -60,7 +60,9 @@ export const api = {
     run<ExportResponse>(async () => {
       const items = []
       for (const { role, log } of logs) {
-        const bundle = await loadLog(wcl, log.reportCode, log.fightId, log.name, log.server, log.characterId)
+        const bundle = await loadLog(wcl, log.reportCode, log.fightId, log.name, log.server, log.characterId, {
+          debuffs: sections.includes('debuffs'),
+        })
         // 랭킹·같은 전투에서 고른 B 는 점수를 모르므로 리포트 rankings 에서 채운다
         let rankPercent = log.rankPercent
         if (rankPercent == null) {
