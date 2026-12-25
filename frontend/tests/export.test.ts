@@ -172,6 +172,24 @@ describe('Markdown', () => {
     expect(off).not.toContain('시전 공백')
   })
 
+  it('취소한 시전', async () => {
+    const a: any = await load()
+    const none = render([{ role: 'A', meta: {}, bundle: a }], 'dps', ['activity'])
+    expect(none).toContain('취소한 시전 없음')
+    expect(none).toContain('- 시전 시작 기록: 1회')
+    const begin = (t: number, id: number) => ({ t, type: 'begin', id })
+    const castEvents = [begin(500, 198013), ...a.castEvents, begin(8000, 188499), begin(9000, 188499), begin(20_000, 555)]
+    const b = { ...a, report: { ...a.report, code: 'OtherReport01' }, castEvents }
+    const logs = [{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }]
+    const md = render(logs, 'dps', ['activity'])
+    expect(md).toContain('| 스킬 | ID | 횟수 A | 횟수 B | 분당 A | 분당 B |')
+    expect(md).toContain('| 칼춤 | 188499 | 0 | 2 | 0.00 | 1.00 |')
+    expect(md).toContain('| **합계** | - | 0 | 3 | 0.00 | 1.50 |')
+    expect(md).toContain('- 시전 시작 기록: A 1회, B 4회')
+    expect(md).toContain('- B에서 완료 기록이 한 번도 없어 취소인지 알 수 없는 스킬: 555 1회')
+    expect(md).toContain('- 분당 취소한 시전: 0.00 → 1.50 (+1.50)')
+  })
+
   it('한눈에 보는 차이', async () => {
     const a: any = await load()
     expect(highlights([{ role: 'A', meta: {}, bundle: a }])).toEqual([])

@@ -1,6 +1,7 @@
 /** 선택한 로그들을 AI 채팅에 붙여 넣을 마크다운 분석 자료로 만든다. */
 import type { Json } from '../wcl/client'
 import { KOREAN_LANGS } from '../services/reportLog'
+import { type CancelledCastSummary, cancelledCasts } from '../analysis/cancelledCasts'
 import { type CastGap, type CastGapSummary, castGaps } from '../analysis/castGaps'
 import { csvBlock, fmtDate, fmtNum, fmtPct, fmtTime, signed, table } from './format'
 
@@ -45,6 +46,8 @@ export const MAJOR_EXTERNAL_IDS: Record<number, string> = { 10060: 'Power Infusi
 const GAP_ROWS = 5
 // '한눈에 보는 차이'에 넣는 공백 비율 차이(%p). 6분 전투에서 약 11초로, 추정 오차보다 충분히 크다
 const GAP_HIGHLIGHT_PCT = 3
+// 취소 횟수 차이(분당). 2분에 1번꼴로, 이보다 작으면 6분 전투에서 몇 번 차이라 우연과 구분하기 어렵다
+const CANCEL_HIGHLIGHT_PER_MIN = 0.5
 const PAIRED_SLOTS: [number, number][] = [
   [10, 11],
   [12, 13],
@@ -117,10 +120,14 @@ function castTimes(b: Json): Map<number, number[]> {
 const GAP_GUIDE =
   '\n- 시전 공백은 추정값입니다. 글로벌 쿨다운을 1.5초로 보고, 그보다 늦게 시작한 만큼만 셉니다. 가속으로 글로벌 쿨다운이 짧아지면 실제 공백은 더 깁니다. ' +
   '정신 집중은 같은 ID의 버프가 남는 스킬만 구분하므로 나머지는 공백으로 잡힐 수 있고, 취소한 시전은 끊은 시각을 몰라 1.5초까지만 시전 중으로 봅니다. ' +
-  '사망한 때부터 다음 시전까지는 공백에서 뺐습니다. 이동·기믹·대상 없음 같은 이유는 구분하지 못합니다.'
+  '사망한 때부터 다음 시전까지는 공백에서 뺐습니다. 이동·기믹·대상 없음 같은 이유는 구분하지 못합니다.' +
+  '\n- 취소한 시전은 시작했지만 완료 기록이 없는 시전입니다. 이동·차단·의도한 취소를 구분하지 못하고, 정신 집중을 일찍 끊은 것은 들어가지 않습니다. ' +
+  '취소 직후 같은 스킬이 즉시 시전되면 완료로 잡힐 수 있습니다.'
 
 const gapsOf = (b: Json): CastGapSummary =>
   castGaps(b.castEvents ?? [], b.buffs, b.deaths.map((d: Json) => d.t), b.fight.durationMs || 0)
+
+const cancelsOf = (b: Json): CancelledCastSummary => cancelledCasts(b.castEvents ?? [], b.deaths.map((d: Json) => d.t))
 
 const secText = (ms: number) => `${(ms / 1000).toFixed(1)}초`
 
@@ -143,7 +150,43 @@ function activitySection(logs: ExportLog[], names: Names): string {
   if (gaps.some((g) => g.deadMs)) rows.push(['사망으로 뺀 시간', ...gaps.map((g) => (g.deadMs ? secText(g.deadMs) : '-'))])
   const longest = Math.min(GAP_ROWS, Math.max(...gaps.map((g) => g.gaps.length)))
   for (let i = 0; i < longest; i++) rows.push([`긴 공백 ${i + 1}`, ...gaps.map((g, k) => gapText(bundles[k], g.gaps[i], names))])
-  return '\n### 시전 공백 (추정)\n\n' + table(['항목', ...roles], rows)
+  return '\n### 시전 공백 (추정)\n\n' + table(['항목', ...roles], rows) + '\n' + cancelledTable(logs, names)
+}
+
+function cancelledTable(logs: ExportLog[], names: Names): string {
+  const cancels = logs.map((l) => cancelsOf(l.bundle))
+  const mins = logs.map((l) => minutes(l.bundle))
+  const perLog = (xs: string[]) => (logs.length > 1 ? xs.map((x, i) => `${logs[i].role} ${x}`).join(', ') : xs[0])
+  const out = ['\n### 취소한 시전\n']
+  if (cancels.some((c) => c.total)) {
+    // 스킬 이름은 처음 나온 로그의 것을 쓴다
+    const ids = new Map<number | null, Json>()
+    cancels.forEach((c, i) => c.rows.forEach((r) => ids.has(r.id) || ids.set(r.id, logs[i].bundle)))
+    const count = (c: CancelledCastSummary, id: number | null) => c.rows.find((r) => r.id === id)?.count ?? 0
+    const total = (id: number | null) => sum(cancels.map((c) => count(c, id)))
+    const cells = (counts: number[]) => [...counts, ...counts.map((n, i) => (n / mins[i]).toFixed(2))]
+    out.push(
+      table(
+        ['스킬', 'ID', ...logs.map((l) => `횟수 ${l.role}`), ...logs.map((l) => `분당 ${l.role}`)],
+        [
+          ...[...ids]
+            .sort(([x], [y]) => total(y) - total(x))
+            .map(([id, b]) => [names.get(b, id), id ?? '-', ...cells(cancels.map((c) => count(c, id)))]),
+          ['**합계**', '-', ...cells(cancels.map((c) => c.total))],
+        ],
+      ),
+    )
+  } else out.push('취소한 시전 없음')
+  out.push('\n- 시전 시작 기록: ' + perLog(cancels.map((c) => `${c.started}회`)))
+  if (cancels.some((c) => c.unfinished)) {
+    out.push('- 시전 중 사망하거나 전투가 끝난 횟수 (취소에 넣지 않음): ' + perLog(cancels.map((c) => `${c.unfinished}회`)))
+  }
+  cancels.forEach((c, i) => {
+    if (!c.unknown.length) return
+    const list = c.unknown.map((u) => `${names.get(logs[i].bundle, u.id)} ${u.count}회`).join(', ')
+    out.push(`- ${logs[i].role}에서 완료 기록이 한 번도 없어 취소인지 알 수 없는 스킬: ${list}`)
+  })
+  return out.join('\n')
 }
 
 function hasSupport(b: Json): boolean {
@@ -495,6 +538,8 @@ export function highlights(logs: ExportLog[], metric = 'dps', sections: string[]
   if (sections.includes('activity')) {
     const [ra, rb] = [gapsOf(a).ratio * 100, gapsOf(b).ratio * 100]
     if (Math.abs(rb - ra) >= GAP_HIGHLIGHT_PCT) overall.push('시전 공백 비율 (추정): ' + arrow(fmtPct(ra), fmtPct(rb), signed(rb - ra, 1, '%p')))
+    const [ca, cb] = [cancelsOf(a).total / minutes(a), cancelsOf(b).total / minutes(b)]
+    if (Math.abs(cb - ca) >= CANCEL_HIGHLIGHT_PER_MIN) overall.push('분당 취소한 시전: ' + arrow(ca.toFixed(2), cb.toFixed(2), signed(cb - ca, 2)))
   }
   if (overall.length) out.push({ title: '전체', items: overall })
 
