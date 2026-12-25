@@ -4,6 +4,7 @@
  */
 import * as queries from '../wcl/queries'
 import { type Json, WclClient, WclError } from '../wcl/client'
+import { toCastEvents } from '../analysis/castEvents'
 
 export const KOREAN_LANGS = ['kr', 'ko', 'kokr', 'ko-kr']
 export const REPORT_TTL = 30 * 24 * 3600 // 지난 로그는 바뀌지 않으므로 오래 캐시한다
@@ -276,6 +277,8 @@ export async function loadLog(
     casts: casts
       .filter((e) => e.type === 'cast' && !e.fake)
       .map((e) => ({ t: e.timestamp - start, id: e.abilityGameID ?? null })),
+    // 시전 시작까지 포함한 이벤트 (시전 공백·취소한 시전 계산용)
+    castEvents: toCastEvents(casts as Parameters<typeof toCastEvents>[0], start),
     damage,
     healing,
     buffs,

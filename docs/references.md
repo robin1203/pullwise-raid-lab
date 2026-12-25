@@ -1,0 +1,13 @@
+# 참고한 자료
+
+## WoWAnalyzer
+
+- 저장소: https://github.com/WoWAnalyzer/WoWAnalyzer (AGPL-3.0-or-later)
+- 읽은 커밋: `56bd7c0ad96429d738f879d5e408752960511438`
+- **아이디어만 참고했고 코드는 가져오지 않았다.** 원본은 별도 서브에이전트만 읽고
+  "무엇을 재는가, 어떤 예외가 있는가"를 말로 보고했다. 구현은 그 보고와 Warcraft Logs 데이터만 보고 따로 설계했다.
+- 기준 수치는 이 저장소에서 직접 정했고, 이유는 각 파일의 주석에 있다.
+
+| 기능 | 참고한 파일 (`src/` 아래) | 얻은 개념 | 이 저장소의 구현 |
+| --- | --- | --- | --- |
+| 시전 공백 | `parser/shared/modules/AlwaysBeCasting.tsx`, `GlobalCooldown.tsx`, `downtime/DeathDowntime.jsx`, `downtime/TotalDowntime.jsx`, `parser/shared/normalizers/Channeling.ts`, `EmpowerNormalizer.ts` | 시전·글로벌 쿨다운을 겹침 없이 활동으로 본다. 정신 집중·강화 시전·사망은 따로 다뤄야 한다 | `frontend/src/lib/analysis/castGaps.ts` |

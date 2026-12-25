@@ -71,7 +71,7 @@ export const api = {
         items.push({ role, meta: { amount: log.amount, rankPercent }, bundle })
       }
       const markdown = render(items, metric, sections)
-      return { filename: exportFilename(items), markdown, chars: markdown.length, highlights: highlights(items, metric) }
+      return { filename: exportFilename(items), markdown, chars: markdown.length, highlights: highlights(items, metric, sections) }
     }),
 
   status: () =>

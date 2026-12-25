@@ -1,11 +1,13 @@
 /** 선택한 로그들을 AI 채팅에 붙여 넣을 마크다운 분석 자료로 만든다. */
 import type { Json } from '../wcl/client'
 import { KOREAN_LANGS } from '../services/reportLog'
+import { type CastGap, type CastGapSummary, castGaps } from '../analysis/castGaps'
 import { csvBlock, fmtDate, fmtNum, fmtPct, fmtTime, signed, table } from './format'
 
 export const SECTIONS: Record<string, string> = {
   skills: '스킬별 요약',
   cooldowns: '쿨기 사용 시점',
+  activity: '시전 공백·취소',
   buffs: '버프 가동',
   deaths: '사망',
   gear: '장비·특성·스탯',
@@ -39,6 +41,10 @@ export const LUST_IDS: Record<number, string> = {
 }
 export const MAJOR_EXTERNAL_IDS: Record<number, string> = { 10060: 'Power Infusion', 395152: 'Ebon Might', 410089: 'Prescience' }
 // 반지·장신구는 두 칸 중 어디에 꼈는지가 중요하지 않다
+// 가장 긴 공백을 몇 개까지 적을지
+const GAP_ROWS = 5
+// '한눈에 보는 차이'에 넣는 공백 비율 차이(%p). 6분 전투에서 약 11초로, 추정 오차보다 충분히 크다
+const GAP_HIGHLIGHT_PCT = 3
 const PAIRED_SLOTS: [number, number][] = [
   [10, 11],
   [12, 13],
@@ -108,6 +114,38 @@ function castTimes(b: Json): Map<number, number[]> {
 }
 
 /** 전투 물약 버프인지. 스킬 이름은 언어마다 달라 아이콘 파일 이름으로 본다 (영약 'flask' 는 뺀다). */
+const GAP_GUIDE =
+  '\n- 시전 공백은 추정값입니다. 글로벌 쿨다운을 1.5초로 보고, 그보다 늦게 시작한 만큼만 셉니다. 가속으로 글로벌 쿨다운이 짧아지면 실제 공백은 더 깁니다. ' +
+  '정신 집중은 같은 ID의 버프가 남는 스킬만 구분하므로 나머지는 공백으로 잡힐 수 있고, 취소한 시전은 끊은 시각을 몰라 1.5초까지만 시전 중으로 봅니다. ' +
+  '사망한 때부터 다음 시전까지는 공백에서 뺐습니다. 이동·기믹·대상 없음 같은 이유는 구분하지 못합니다.'
+
+const gapsOf = (b: Json): CastGapSummary =>
+  castGaps(b.castEvents ?? [], b.buffs, b.deaths.map((d: Json) => d.t), b.fight.durationMs || 0)
+
+const secText = (ms: number) => `${(ms / 1000).toFixed(1)}초`
+
+function gapText(b: Json, g: CastGap | undefined, names: Names): string {
+  if (!g) return '-'
+  const from = g.before == null ? '전투 시작' : names.get(b, g.before)
+  const to = g.endedByDeath ? '사망' : g.after == null ? '전투 끝' : names.get(b, g.after)
+  return `${fmtTime(g.t)}, ${secText(g.ms)} (${from} → ${to})`
+}
+
+/** 시전 공백 (추정). 로그가 하나면 한 열만 나온다 */
+function activitySection(logs: ExportLog[], names: Names): string {
+  const roles = logs.map((l) => l.role)
+  const bundles = logs.map((l) => l.bundle)
+  const gaps = bundles.map(gapsOf)
+  const rows: unknown[][] = [
+    ['총 공백 (추정)', ...gaps.map((g) => secText(g.totalMs))],
+    ['전투 시간 대비', ...gaps.map((g) => fmtPct(g.ratio * 100))],
+  ]
+  if (gaps.some((g) => g.deadMs)) rows.push(['사망으로 뺀 시간', ...gaps.map((g) => (g.deadMs ? secText(g.deadMs) : '-'))])
+  const longest = Math.min(GAP_ROWS, Math.max(...gaps.map((g) => g.gaps.length)))
+  for (let i = 0; i < longest; i++) rows.push([`긴 공백 ${i + 1}`, ...gaps.map((g, k) => gapText(bundles[k], g.gaps[i], names))])
+  return '\n### 시전 공백 (추정)\n\n' + table(['항목', ...roles], rows)
+}
+
 function hasSupport(b: Json): boolean {
   const s = b.player?.supportDamage
   return Boolean(s && (s.taken > 0 || s.given > 0))
@@ -206,7 +244,8 @@ export function render(logs: ExportLog[], metric = 'dps', sections?: string[] | 
         ? "\n- 증강 기원사가 칠흑의 힘·예지 등으로 늘려 준 피해는 Warcraft Logs가 받은 사람의 피해에서 빼고 기원사의 피해에 넣습니다. " +
           "이 자료의 피해·DPS(스킬별 표 포함)도 이미 뺀 값이고, 뺀 양은 비교 조건의 '증강 기여분'에 적었습니다. " +
           '마력 주입 같은 다른 외부 버프는 빼지 않습니다.'
-        : ''),
+        : '') +
+      (secs.includes('activity') ? GAP_GUIDE : ''),
   )
 
   out.push('\n## 비교 조건\n')
@@ -218,7 +257,7 @@ export function render(logs: ExportLog[], metric = 'dps', sections?: string[] | 
     )
   }
 
-  if (compare) out.push(highlightSection(logs, metric))
+  if (compare) out.push(highlightSection(logs, metric, secs))
   if (compare) out.push(comparison(logs, names, metric, secs))
   for (const log of logs) out.push(playerSection(log, names, metric, secs, compare))
 
@@ -363,6 +402,7 @@ function comparison(logs: ExportLog[], names: Names, metric: string, secs: strin
   }
 
   if (secs.includes('cooldowns')) out.push(cooldownTable(logs, names))
+  if (secs.includes('activity')) out.push(activitySection(logs, names))
 
   if (secs.includes('buffs')) {
     out.push('\n### 내 버프 가동률 비교 (내가 건 버프)\n')
@@ -434,7 +474,7 @@ const HIGHLIGHT_ROWS = 3
  * 한눈에 보는 차이: 나란히 비교 표에서 차이가 큰 항목만 숫자로 뽑는다 (해석은 하지 않는다).
  * 로그가 하나면 빈 목록.
  */
-export function highlights(logs: ExportLog[], metric = 'dps'): Highlight[] {
+export function highlights(logs: ExportLog[], metric = 'dps', sections: string[] = DEFAULT_SECTIONS): Highlight[] {
   if (logs.length < 2) return []
   const names = new Names(logs.map((l) => l.bundle))
   const a = logs[0].bundle
@@ -452,6 +492,10 @@ export function highlights(logs: ExportLog[], metric = 'dps'): Highlight[] {
   if (ta && tb && Math.abs(tb - ta) / ta >= 0.05) overall.push('전투 시간: ' + arrow(fmtTime(ta), fmtTime(tb), signed((tb - ta) / 1000, 0, '초')))
   const [pa, pb] = [a.casts.length / minutes(a), b.casts.length / minutes(b)]
   if (pa && Math.abs(pb - pa) / pa >= 0.05) overall.push('분당 전체 시전 (APM): ' + arrow(pa.toFixed(1), pb.toFixed(1), signed(pb - pa, 1)))
+  if (sections.includes('activity')) {
+    const [ra, rb] = [gapsOf(a).ratio * 100, gapsOf(b).ratio * 100]
+    if (Math.abs(rb - ra) >= GAP_HIGHLIGHT_PCT) overall.push('시전 공백 비율 (추정): ' + arrow(fmtPct(ra), fmtPct(rb), signed(rb - ra, 1, '%p')))
+  }
   if (overall.length) out.push({ title: '전체', items: overall })
 
   // 초당 피해(치유) 차이가 큰 스킬
@@ -504,8 +548,8 @@ export function highlights(logs: ExportLog[], metric = 'dps'): Highlight[] {
   return out
 }
 
-function highlightSection(logs: ExportLog[], metric: string): string {
-  const hs = highlights(logs, metric)
+function highlightSection(logs: ExportLog[], metric: string, secs: string[]): string {
+  const hs = highlights(logs, metric, secs)
   if (!hs.length) return ''
   const roles = logs.map((l) => l.role)
   const out = [
@@ -617,6 +661,7 @@ function playerSection(log: ExportLog, names: Names, metric: string, secs: strin
   }
 
   if (secs.includes('cooldowns') && !compare) out.push(cooldownTable([log], names))
+  if (secs.includes('activity') && !compare) out.push(activitySection([log], names))
 
   if (secs.includes('buffs')) {
     if (!compare) {

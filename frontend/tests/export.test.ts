@@ -154,6 +154,24 @@ describe('Markdown', () => {
     expect(md).toContain('받은 사람의 피해에서 빼고')
   })
 
+  it('시전 공백', async () => {
+    const a: any = await load()
+    const one = render([{ role: 'A', meta: {}, bundle: a }], 'dps', ['activity'])
+    expect(one).toContain('### 시전 공백 (추정)')
+    expect(one).toContain('| 항목 | A |')
+    expect(one).toContain('| 총 공백 (추정) | 86.0초 |')
+    expect(one).toContain('| 전투 시간 대비 | 71.7% |')
+    expect(one).toContain('| 사망으로 뺀 시간 | 30.0초 |')
+    expect(one).toContain('| 긴 공백 1 | 0:05.5, 84.5초 (칼춤 → 사망) |')
+    expect(one).toContain('시전 공백은 추정값입니다')
+    // 같은 전투의 두 로그도 나란히
+    const same = render([{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: a }], 'dps', ['activity'])
+    expect(same).toContain('| 총 공백 (추정) | 86.0초 | 86.0초 |')
+    expect(same.split('### 시전 공백').length - 1).toBe(1)
+    const off = render([{ role: 'A', meta: {}, bundle: a }], 'dps', ['skills'])
+    expect(off).not.toContain('시전 공백')
+  })
+
   it('한눈에 보는 차이', async () => {
     const a: any = await load()
     expect(highlights([{ role: 'A', meta: {}, bundle: a }])).toEqual([])
@@ -162,7 +180,9 @@ describe('Markdown', () => {
     const logs = [{ role: 'A', meta: {}, bundle: a }, { role: 'B', meta: {}, bundle: b }]
     const hs = highlights(logs, 'dps')
     const by = Object.fromEntries(hs.map((h) => [h.title, h.items]))
-    expect(by['전체']).toEqual(['DPS: 33 → 67 (+33)', '전투 시간: 2:00.0 → 1:00.0 (-60초)', '분당 전체 시전 (APM): 1.5 → 3.0 (+1.5)'])
+    expect(by['전체']).toEqual(['DPS: 33 → 67 (+33)', '전투 시간: 2:00.0 → 1:00.0 (-60초)', '분당 전체 시전 (APM): 1.5 → 3.0 (+1.5)', '시전 공백 비율 (추정): 71.7% → 93.3% (+21.7%p)'])
+    // 끈 섹션의 값은 차이 요약에도 넣지 않는다
+    expect(JSON.stringify(highlights(logs, 'dps', ['skills']))).not.toContain('시전 공백')
     expect(by['초당 피해 차이가 큰 스킬'][0]).toBe('칼춤: 25 → 50 (+25)')
     expect(by['템렙 차이가 큰 장비']).toEqual(['머리 투구: 321 → 334 (+13)'])
     const md = render(logs, 'dps')
