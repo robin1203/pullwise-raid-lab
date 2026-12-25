@@ -18,9 +18,6 @@ export interface CastAttempt {
   outcome: CastOutcome
 }
 
-// 같은 스킬의 시작이 이 시간 안에 두 번 찍히면 중복 기록으로 본다.
-// 사람이 시전을 끊고 다시 누르기에는 너무 짧은 간격이다.
-export const DUPLICATE_BEGIN_MS = 100
 // 시작에서 완료까지 이보다 오래 걸리면 같은 시전으로 짝짓지 않는다.
 // 시전 막대가 10초를 넘는 전투 스킬은 거의 없고, 끊은 뒤 나중에 즉시 시전한 것과 헷갈리지 않게 한다.
 export const MAX_CAST_MS = 10_000
@@ -63,7 +60,8 @@ export function pairCasts(events: CastEvent[], deaths: number[] = []): CastAttem
 
   for (const e of events) {
     if (e.type === 'begin') {
-      if (pending && !(pending.id === e.id && e.t - pending.t <= DUPLICATE_BEGIN_MS)) settle(pending, e.t)
+      // 같은 시작이 두 번 찍히는 중복 기록은 실제 로그 4개(시작 5,041건)에 없어서 따로 거르지 않는다
+      if (pending) settle(pending, e.t)
       pending = e
     } else if (e.type === 'cast' && pending && e.id === pending.id) {
       if (e.t - pending.t <= MAX_CAST_MS) out.push({ start: pending.t, end: e.t, id: e.id, outcome: 'completed' })

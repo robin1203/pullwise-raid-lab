@@ -24,10 +24,6 @@ describe('취소한 시전', () => {
     expect(cancelledCasts([begin(0, 1), cast(500, 9), cast(2000, 1)], []).total).toBe(0)
   })
 
-  it('거의 동시에 찍힌 같은 스킬의 시작은 중복 기록으로 본다', () => {
-    expect(cancelledCasts([begin(0, 1), begin(50, 1), cast(2000, 1)], [])).toMatchObject({ total: 0, started: 1 })
-  })
-
   it('한참 뒤의 같은 스킬 완료는 다른 시전이다', () => {
     expect(cancelledCasts([begin(0, 1), cast(20_000, 1)], []).total).toBe(1)
   })
