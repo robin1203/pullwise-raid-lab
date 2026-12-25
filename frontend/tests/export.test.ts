@@ -200,6 +200,9 @@ describe('Markdown', () => {
     expect(one).toContain('| 1 | 0:05.0~0:20.0, 시전 4회, 겹침: 블러드 13.0초·물약 15.0초 |')
     expect(one).toContain('- 1: 탈태 > 칼춤×2 > 안광')
     expect(one).not.toContain('1:00.0~1:15.0') // 직접 켜지 않은 구간
+    // 물약은 직접 마셔도 구간으로 만들지 않는다
+    const drank = { ...c, casts: [...casts, { t: 90_000, id: 1236994 }] }
+    expect(render([{ role: 'A', meta: {}, bundle: drank }], 'dps', ['windows'])).not.toContain('#### 무모함의 물약')
     const two = render([{ role: 'A', meta: {}, bundle: c }, { role: 'B', meta: {}, bundle: a }], 'dps', ['windows'])
     expect(two).toContain('| 스킬 | 1 A | 1 B |')
     expect(two).toContain('| 칼춤 | 2 | - |')

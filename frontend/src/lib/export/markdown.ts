@@ -43,13 +43,13 @@ export const LUST_IDS: Record<number, string> = {
   256740: 'Drums of the Maelstrom', 309658: 'Drums of Deathly Ferocity',
 }
 export const MAJOR_EXTERNAL_IDS: Record<number, string> = { 10060: 'Power Infusion', 395152: 'Ebon Might', 410089: 'Prescience' }
-// 반지·장신구는 두 칸 중 어디에 꼈는지가 중요하지 않다
 // 가장 긴 공백을 몇 개까지 적을지
 const GAP_ROWS = 5
 // '한눈에 보는 차이'에 넣는 공백 비율 차이(%p). 6분 전투에서 약 11초로, 추정 오차보다 충분히 크다
 const GAP_HIGHLIGHT_PCT = 3
 // 취소 횟수 차이(분당). 2분에 1번꼴로, 이보다 작으면 6분 전투에서 몇 번 차이라 우연과 구분하기 어렵다
 const CANCEL_HIGHLIGHT_PER_MIN = 0.5
+// 반지·장신구는 두 칸 중 어디에 꼈는지가 중요하지 않다
 const PAIRED_SLOTS: [number, number][] = [
   [10, 11],
   [12, 13],
@@ -128,7 +128,7 @@ const GAP_GUIDE =
 
 const WINDOW_GUIDE =
   '\n- 쿨기 구간은 직접 쓴 스킬과 ID나 이름이 같은 내 버프 중, 그 스킬을 분당 1회 이하로 쓰고 5초 이상 이어진 것입니다. ' +
-  '다른 스킬이 자동으로 켠 구간은 뺐습니다. 버프가 남지 않는 쿨기와 소환수의 시전은 나오지 않고, 여러 쿨기가 겹치면 같은 시전이 양쪽에 들어갑니다.'
+  '다른 스킬이 자동으로 켠 구간과 물약은 뺐습니다. 버프가 남지 않는 쿨기와 소환수의 시전은 나오지 않고, 여러 쿨기가 겹치면 같은 시전이 양쪽에 들어갑니다.'
 
 /** 드물게 켜는 내 버프 (쿨기로 보는 기준) */
 function isCooldownBuff(b: Json, a: Json): boolean {
@@ -140,18 +140,19 @@ function windowLog(b: Json) {
   return {
     durationMs: b.fight.durationMs || 0,
     casts: b.casts,
-    buffs: b.buffs.filter((a: Json) => isCooldownBuff(b, a)),
+    // 물약은 쿨기가 아니라서 구간으로 만들지 않고, 겹친 시간으로만 적는다
+    buffs: b.buffs.filter((a: Json) => isCooldownBuff(b, a) && !isPotion(a)),
     abilityNames: b.abilityNames ?? {},
     lust: bandsOf((a) => a.id in LUST_IDS),
     potion: bandsOf(isPotion),
   }
 }
 
-function windowText(w: CooldownWindow | undefined, potion: boolean): string {
+function windowText(w: CooldownWindow | undefined): string {
   if (!w) return '-'
   const overlap = []
   if (w.lustMs) overlap.push(`블러드 ${secText(w.lustMs)}`)
-  if (w.potionMs && !potion) overlap.push(`물약 ${secText(w.potionMs)}`)
+  if (w.potionMs) overlap.push(`물약 ${secText(w.potionMs)}`)
   const span = `${fmtTime(w.start)}${w.prepull ? '(전투 전)' : ''}~${fmtTime(w.end)}`
   return `${span}, 시전 ${w.casts.length}회` + (overlap.length ? `, 겹침: ${overlap.join('·')}` : '')
 }
@@ -167,7 +168,7 @@ function windowSection(logs: ExportLog[], names: Names): string {
     const buff = owner.buffs.find((a: Json) => a.id === g.buffId)
     out.push(`\n#### ${names.get(owner, g.buffId, buff?.name)} (${g.buffId})\n`)
     const nth = Array.from({ length: Math.max(...g.windows.map((w) => w.length)) }, (_, i) => i)
-    out.push(table(['구간', ...roles], nth.map((n) => [n + 1, ...g.windows.map((w) => windowText(w[n], isPotion(buff ?? {})))])))
+    out.push(table(['구간', ...roles], nth.map((n) => [n + 1, ...g.windows.map((w) => windowText(w[n]))])))
 
     // 구간별 횟수: 로그가 달라도 스킬 ID 로 맞춘다
     const ids = new Map<number | null, Json>()
