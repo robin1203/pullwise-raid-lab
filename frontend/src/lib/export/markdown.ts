@@ -4,9 +4,11 @@ import { KOREAN_LANGS } from '../services/reportLog'
 import { type CancelledCastSummary, cancelledCasts } from '../analysis/cancelledCasts'
 import { type CastGap, type CastGapSummary, castGaps } from '../analysis/castGaps'
 import { type CooldownWindow, collapseRepeats, cooldownWindows } from '../analysis/cooldownWindows'
+import { type FightPhase, phaseAt } from '../analysis/phases'
 import { csvBlock, fmtDate, fmtNum, fmtPct, fmtTime, signed, table } from './format'
 
 export const SECTIONS: Record<string, string> = {
+  phases: '보스 페이즈',
   skills: '스킬별 요약',
   cooldowns: '쿨기 사용 시점',
   activity: '시전 공백·취소',
@@ -207,15 +209,51 @@ const cancelsOf = (b: Json): CancelledCastSummary => cancelledCasts(b.castEvents
 
 const secText = (ms: number) => `${(ms / 1000).toFixed(1)}초`
 
-function gapText(b: Json, g: CastGap | undefined, names: Names): string {
+const phasesOf = (b: Json, secs: string[]): FightPhase[] => (secs.includes('phases') ? (b.fight.phases ?? []) : [])
+
+/** 시각 목록. 페이즈를 알면 페이즈마다 묶는다: [P1] 0:10.0, 0:50.0 [P2] 2:30.0 */
+function timesByPhase(times: number[], phases: FightPhase[]): string {
+  let current: string | undefined
+  return times
+    .map((t, i) => {
+      const label = phaseAt(phases, t)?.label
+      const sep = i ? (label !== current ? ' ' : ', ') : ''
+      const tag = label && label !== current ? `[${label}] ` : ''
+      current = label
+      return sep + tag + fmtTime(t)
+    })
+    .join('')
+}
+
+/** 비교 조건에 넣는 페이즈 행. 같은 페이즈끼리 나란히 놓는다 */
+function phaseRows(logs: ExportLog[]): unknown[][] {
+  const all: FightPhase[][] = logs.map((l) => l.bundle.fight.phases ?? [])
+  const labels = [...new Set(all.flatMap((ps) => ps.map((p) => p.label)))]
+  const find = (ps: FightPhase[], label: string) => ps.find((p) => p.label === label)
+  // 한쪽만 겪은 페이즈도 시간 순서에 맞게 놓는다
+  const first = (label: string) => Math.min(...all.map((ps) => find(ps, label)?.start ?? Infinity))
+  return labels
+    .sort((x, y) => {
+      const both = all.find((ps) => find(ps, x) && find(ps, y))
+      return both ? find(both, x)!.start - find(both, y)!.start : first(x) - first(y)
+    })
+    .map((label) => {
+      const p = all.map((ps) => find(ps, label)).find(Boolean)!
+      const title = `페이즈 ${label}: ${p.name ?? '이름 없음'}${p.intermission ? ' (사이 페이즈)' : ''}`
+      const cell = (x: FightPhase | undefined) => (x ? `${fmtTime(x.start)}부터 ${secText(x.end - x.start)}` : '-')
+      return [title, ...all.map((ps) => cell(find(ps, label)))]
+    })
+}
+
+function gapText(b: Json, g: CastGap | undefined, names: Names, phases: FightPhase[]): string {
   if (!g) return '-'
   const from = g.before == null ? '전투 시작' : names.get(b, g.before)
   const to = g.endedByDeath ? '사망' : g.after == null ? '전투 끝' : names.get(b, g.after)
-  return `${fmtTime(g.t)}, ${secText(g.ms)} (${from} → ${to})`
+  return `${timesByPhase([g.t], phases)}, ${secText(g.ms)} (${from} → ${to})`
 }
 
 /** 시전 공백 (추정). 로그가 하나면 한 열만 나온다 */
-function activitySection(logs: ExportLog[], names: Names): string {
+function activitySection(logs: ExportLog[], names: Names, secs: string[]): string {
   const roles = logs.map((l) => l.role)
   const bundles = logs.map((l) => l.bundle)
   const gaps = bundles.map(gapsOf)
@@ -225,7 +263,7 @@ function activitySection(logs: ExportLog[], names: Names): string {
   ]
   if (gaps.some((g) => g.deadMs)) rows.push(['사망으로 뺀 시간', ...gaps.map((g) => (g.deadMs ? secText(g.deadMs) : '-'))])
   const longest = Math.min(GAP_ROWS, Math.max(...gaps.map((g) => g.gaps.length)))
-  for (let i = 0; i < longest; i++) rows.push([`긴 공백 ${i + 1}`, ...gaps.map((g, k) => gapText(bundles[k], g.gaps[i], names))])
+  for (let i = 0; i < longest; i++) rows.push([`긴 공백 ${i + 1}`, ...gaps.map((g, k) => gapText(bundles[k], g.gaps[i], names, phasesOf(bundles[k], secs)))])
   return '\n### 시전 공백 (추정)\n\n' + table(['항목', ...roles], rows) + '\n' + cancelledTable(logs, names)
 }
 
@@ -364,12 +402,15 @@ export function render(logs: ExportLog[], metric = 'dps', sections?: string[] | 
           "이 자료의 피해·DPS(스킬별 표 포함)도 이미 뺀 값이고, 뺀 양은 비교 조건의 '증강 기여분'에 적었습니다. " +
           '마력 주입 같은 다른 외부 버프는 빼지 않습니다.'
         : '') +
+      (logs.some((l) => phasesOf(l.bundle, secs).length)
+        ? '\n- [P1] 같은 표시는 그 시각의 보스 페이즈입니다. 이름과 시작 시각은 비교 조건에 있고, P1-2 는 같은 페이즈가 두 번째로 나온 것입니다.'
+        : '') +
       (secs.includes('activity') ? GAP_GUIDE : '') +
       (secs.includes('windows') ? WINDOW_GUIDE : ''),
   )
 
   out.push('\n## 비교 조건\n')
-  out.push(conditions(logs, metric, names))
+  out.push(conditions(logs, metric, names, secs))
   if (sameFight) {
     out.push(
       '\nA와 B는 **같은 전투(같은 풀)**에 함께 있었습니다. 전투 시간, 보스 패턴, 공대 버프·구성이 같으므로 ' +
@@ -408,7 +449,7 @@ function collapseBossCasts(b: Json, names: Names): unknown[][] {
   return [...grouped.values()]
 }
 
-function conditions(logs: ExportLog[], metric: string, names: Names): string {
+function conditions(logs: ExportLog[], metric: string, names: Names, secs: string[]): string {
   const headers = ['항목', ...logs.map((l) => l.role)]
   const row = (label: string, fn: (m: Json, b: Json) => unknown) => [label, ...logs.map((l) => fn(l.meta, l.bundle))]
   const first = logs[0].bundle
@@ -428,6 +469,7 @@ function conditions(logs: ExportLog[], metric: string, names: Names): string {
   rows.push(
     row('결과', (_, b) => (b.fight.kill ? '킬' : '실패')),
     row('전투 시간', (_, b) => fmtTime(b.fight.durationMs)),
+    ...(secs.includes('phases') ? phaseRows(logs) : []),
     row(metric.toUpperCase(), (m, b) => fmtNum(m.amount ? m.amount : dps(b, metric))),
     row('점수 (WCL 백분위)', (m) => (m.rankPercent == null ? '-' : m.rankPercent.toFixed(0))),
     row('분당 전체 시전 (APM)', (_, b) => (b.casts.length / minutes(b)).toFixed(1)),
@@ -521,8 +563,8 @@ function comparison(logs: ExportLog[], names: Names, metric: string, secs: strin
     out.push(table(headers, body))
   }
 
-  if (secs.includes('cooldowns')) out.push(cooldownTable(logs, names))
-  if (secs.includes('activity')) out.push(activitySection(logs, names))
+  if (secs.includes('cooldowns')) out.push(cooldownTable(logs, names, secs))
+  if (secs.includes('activity')) out.push(activitySection(logs, names, secs))
   if (secs.includes('windows')) out.push(windowSection(logs, names))
 
   if (secs.includes('buffs')) {
@@ -705,7 +747,7 @@ export function alignPairs(base: Map<number, Json>, other: Map<number, Json>): M
   return out
 }
 
-function cooldownTable(logs: ExportLog[], names: Names): string {
+function cooldownTable(logs: ExportLog[], names: Names, secs: string[]): string {
   const roles = logs.map((l) => l.role)
   const bundles = logs.map((l) => l.bundle)
   const casts = bundles.map(castTimes)
@@ -725,7 +767,7 @@ function cooldownTable(logs: ExportLog[], names: Names): string {
       id,
       ...times.map((t) => t.length || '-'),
       ...times.map(gap),
-      ...times.map((t) => t.map(fmtTime).join(', ') || '-'),
+      ...times.map((t, k) => timesByPhase(t, phasesOf(bundles[k], secs)) || '-'),
     ]
   })
   const headers = [
@@ -783,8 +825,8 @@ function playerSection(log: ExportLog, names: Names, metric: string, secs: strin
     )
   }
 
-  if (secs.includes('cooldowns') && !compare) out.push(cooldownTable([log], names))
-  if (secs.includes('activity') && !compare) out.push(activitySection([log], names))
+  if (secs.includes('cooldowns') && !compare) out.push(cooldownTable([log], names, secs))
+  if (secs.includes('activity') && !compare) out.push(activitySection([log], names, secs))
   if (secs.includes('windows') && !compare) out.push(windowSection([log], names))
 
   if (secs.includes('buffs')) {

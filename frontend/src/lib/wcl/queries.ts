@@ -106,6 +106,7 @@ query ReportOverview($code: String!, $fightId: Int!) {
         abilities { gameID name type }
         actors { id name server type subType petOwner gameID }
       }
+      phases { encounterID phases { id name isIntermission } }
       fights(fightIDs: [$fightId], translate: false) {
         id
         name
@@ -122,6 +123,7 @@ query ReportOverview($code: String!, $fightId: Int!) {
         keystoneTime
         friendlyPlayers
         friendlySpecs
+        phaseTransitions { id startTime }
       }
     }
   }

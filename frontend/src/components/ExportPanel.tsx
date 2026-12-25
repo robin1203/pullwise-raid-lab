@@ -3,6 +3,7 @@ import { api } from '../api'
 import type { ExportResponse, Metric, SelectedLog } from '../types'
 
 const SECTIONS: { key: string; label: string; hint: string }[] = [
+  { key: 'phases', label: '보스 페이즈', hint: '페이즈 이름·시작·길이, 쿨기 사용 시각과 공백에 페이즈 표시' },
   { key: 'skills', label: '스킬별 요약', hint: 'A·B 나란히: 분당 시전, 초당 피해(치유)와 차이, 비중' },
   { key: 'cooldowns', label: '쿨기 사용 시점', hint: '분당 2회 이하로 쓴 스킬의 횟수·평균 간격·사용 시각' },
   { key: 'activity', label: '시전 공백·취소', hint: '시전하지 않은 시간(추정)과 가장 긴 공백, 시작했지만 완료하지 않은 시전' },

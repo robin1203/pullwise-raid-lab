@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alignPairs, exportFilename, highlights, render } from '../src/lib/export/markdown'
+import { DEFAULT_SECTIONS, alignPairs, exportFilename, highlights, render } from '../src/lib/export/markdown'
 import { fmtTime, safeFilename } from '../src/lib/export/format'
 import { findPlayer, loadLog } from '../src/lib/services/reportLog'
 import { WclError } from '../src/lib/wcl/client'
@@ -207,6 +207,35 @@ describe('Markdown', () => {
     expect(two).toContain('| 스킬 | 1 A | 1 B |')
     expect(two).toContain('| 칼춤 | 2 | - |')
     expect(two).toContain('- 1 A: 탈태 > 칼춤×2 > 안광')
+  })
+
+  it('보스 페이즈', async () => {
+    // 페이즈 정보가 없는 전투는 지금처럼 나온다
+    const a: any = await load()
+    expect(a.fight.phases).toEqual([])
+    const plain = render([{ role: 'A', meta: {}, bundle: a }], 'dps')
+    expect(plain).not.toContain('페이즈')
+    expect(plain).toBe(render([{ role: 'A', meta: {}, bundle: a }], 'dps', DEFAULT_SECTIONS.filter((s) => s !== 'phases')))
+
+    const fake = new FakeWcl()
+    const ov = structuredClone(fx.OVERVIEW) as any
+    ov.reportData.report.phases = [
+      { encounterID: 1, phases: [{ id: 1, name: '다른 보스', isIntermission: false }] },
+      { encounterID: 3470, phases: [{ id: 1, name: 'Stage One', isIntermission: false }, { id: 2, name: 'Ritual', isIntermission: true }] },
+    ]
+    ov.reportData.report.fights[0].phaseTransitions = [{ id: 1, startTime: 100_000 }, { id: 2, startTime: 103_500 }]
+    fake.overrides.ReportOverview = ov
+    const p: any = await load(fake)
+    const one = render([{ role: 'A', meta: {}, bundle: p }], 'dps')
+    expect(one).toContain('| 페이즈 P1: Stage One | 0:00.0부터 3.5초 |')
+    expect(one).toContain('| 페이즈 P2: Ritual (사이 페이즈) | 0:03.5부터 116.5초 |')
+    expect(one).toContain('| 칼춤 | 188499 | 2 | 0:01.0 | [P1] 0:03.0 [P2] 0:04.0 |')
+    expect(one).toContain('| 긴 공백 1 | [P2] 0:05.5, 84.5초 (칼춤 → 사망) |')
+    // 한쪽 로그에만 페이즈가 있어도 된다
+    const two = render([{ role: 'A', meta: {}, bundle: p }, { role: 'B', meta: {}, bundle: a }], 'dps')
+    expect(two).toContain('| 페이즈 P1: Stage One | 0:00.0부터 3.5초 | - |')
+    expect(two).toContain('[P1] 0:03.0 [P2] 0:04.0 | 0:03.0, 0:04.0 |')
+    expect(render([{ role: 'A', meta: {}, bundle: p }], 'dps', ['cooldowns'])).not.toContain('P1')
   })
 
   it('한눈에 보는 차이', async () => {

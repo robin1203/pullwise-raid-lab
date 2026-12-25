@@ -5,6 +5,7 @@
 import * as queries from '../wcl/queries'
 import { type Json, WclClient, WclError } from '../wcl/client'
 import { toCastEvents } from '../analysis/castEvents'
+import { fightPhases } from '../analysis/phases'
 
 export const KOREAN_LANGS = ['kr', 'ko', 'kokr', 'ko-kr']
 export const REPORT_TTL = 30 * 24 * 3600 // 지난 로그는 바뀌지 않으므로 오래 캐시한다
@@ -246,6 +247,12 @@ export async function loadLog(
       size: fight.size ?? null,
       keystoneLevel: fight.keystoneLevel ?? null,
       raidSpecs,
+      phases: fightPhases(
+        fight.phaseTransitions,
+        (report.phases ?? []).find((p: Json) => p.encounterID === fight.encounterID)?.phases,
+        start,
+        end,
+      ),
     },
     player: {
       name,
