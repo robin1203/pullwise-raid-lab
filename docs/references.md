@@ -12,3 +12,4 @@
 | --- | --- | --- | --- |
 | 시전 공백 | `parser/shared/modules/AlwaysBeCasting.tsx`, `GlobalCooldown.tsx`, `downtime/DeathDowntime.jsx`, `downtime/TotalDowntime.jsx`, `parser/shared/normalizers/Channeling.ts`, `EmpowerNormalizer.ts` | 시전·글로벌 쿨다운을 겹침 없이 활동으로 본다. 정신 집중·강화 시전·사망은 따로 다뤄야 한다 | `frontend/src/lib/analysis/castGaps.ts` |
 | 취소한 시전 | `parser/shared/modules/CancelledCasts.tsx`, `parser/shared/normalizers/Channeling.ts`, `EmpowerNormalizer.ts` | 시작 뒤 완료가 없으면 취소로 추론한다. 중복 시작 기록, 시전 중 쓸 수 있는 스킬은 예외다 | `frontend/src/lib/analysis/castEvents.ts`, `cancelledCasts.ts` |
+| 쿨기 구간 안의 시전 | `parser/shared/modules/CooldownThroughputTracker.tsx`, `parser/shared/normalizers/ApplyBuff.ts`, `PrePullCooldowns.jsx` | 버프가 켜진 동안의 시전을 순서대로 모은다. 전투 전에 켠 버프, 전투 끝에 걸친 구간, 겹친 구간이 예외다 | `frontend/src/lib/analysis/cooldownWindows.ts` |

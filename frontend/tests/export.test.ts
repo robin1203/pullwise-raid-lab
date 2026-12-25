@@ -190,6 +190,22 @@ describe('Markdown', () => {
     expect(md).toContain('- 분당 취소한 시전: 0.00 → 1.50 (+1.50)')
   })
 
+  it('쿨기 구간 안의 시전', async () => {
+    const a: any = await load()
+    expect(render([{ role: 'A', meta: {}, bundle: a }], 'dps', ['windows'])).toContain('조건에 맞는 쿨기 구간 없음')
+    const casts = [{ t: 5000, id: 191427 }, { t: 6000, id: 188499 }, { t: 7000, id: 188499 }, { t: 8000, id: 198013 }]
+    const c = { ...a, casts, abilityNames: { ...a.abilityNames, 191427: '탈태' } }
+    const one = render([{ role: 'A', meta: {}, bundle: c }], 'dps', ['windows'])
+    expect(one).toContain('#### 탈태 (162264)')
+    expect(one).toContain('| 1 | 0:05.0~0:20.0, 시전 4회, 겹침: 블러드 13.0초·물약 15.0초 |')
+    expect(one).toContain('- 1: 탈태 > 칼춤×2 > 안광')
+    expect(one).not.toContain('1:00.0~1:15.0') // 직접 켜지 않은 구간
+    const two = render([{ role: 'A', meta: {}, bundle: c }, { role: 'B', meta: {}, bundle: a }], 'dps', ['windows'])
+    expect(two).toContain('| 스킬 | 1 A | 1 B |')
+    expect(two).toContain('| 칼춤 | 2 | - |')
+    expect(two).toContain('- 1 A: 탈태 > 칼춤×2 > 안광')
+  })
+
   it('한눈에 보는 차이', async () => {
     const a: any = await load()
     expect(highlights([{ role: 'A', meta: {}, bundle: a }])).toEqual([])

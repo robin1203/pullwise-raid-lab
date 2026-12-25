@@ -3,6 +3,7 @@ import type { Json } from '../wcl/client'
 import { KOREAN_LANGS } from '../services/reportLog'
 import { type CancelledCastSummary, cancelledCasts } from '../analysis/cancelledCasts'
 import { type CastGap, type CastGapSummary, castGaps } from '../analysis/castGaps'
+import { type CooldownWindow, collapseRepeats, cooldownWindows } from '../analysis/cooldownWindows'
 import { csvBlock, fmtDate, fmtNum, fmtPct, fmtTime, signed, table } from './format'
 
 export const SECTIONS: Record<string, string> = {
@@ -10,6 +11,7 @@ export const SECTIONS: Record<string, string> = {
   cooldowns: '쿨기 사용 시점',
   activity: '시전 공백·취소',
   buffs: '버프 가동',
+  windows: '쿨기 구간 안의 시전',
   deaths: '사망',
   gear: '장비·특성·스탯',
   casts: '전체 시전 순서',
@@ -123,6 +125,79 @@ const GAP_GUIDE =
   '사망한 때부터 다음 시전까지는 공백에서 뺐습니다. 이동·기믹·대상 없음 같은 이유는 구분하지 못합니다.' +
   '\n- 취소한 시전은 시작했지만 완료 기록이 없는 시전입니다. 이동·차단·의도한 취소를 구분하지 못하고, 정신 집중을 일찍 끊은 것은 들어가지 않습니다. ' +
   '취소 직후 같은 스킬이 즉시 시전되면 완료로 잡힐 수 있습니다.'
+
+const WINDOW_GUIDE =
+  '\n- 쿨기 구간은 직접 쓴 스킬과 ID나 이름이 같은 내 버프 중, 그 스킬을 분당 1회 이하로 쓰고 5초 이상 이어진 것입니다. ' +
+  '다른 스킬이 자동으로 켠 구간은 뺐습니다. 버프가 남지 않는 쿨기와 소환수의 시전은 나오지 않고, 여러 쿨기가 겹치면 같은 시전이 양쪽에 들어갑니다.'
+
+/** 드물게 켜는 내 버프 (쿨기로 보는 기준) */
+function isCooldownBuff(b: Json, a: Json): boolean {
+  return a.origin === 'self' && a.uses > 0 && a.uses <= COOLDOWN_MAX_USES && uptime(b, a) <= COOLDOWN_MAX_UPTIME
+}
+
+function windowLog(b: Json) {
+  const bandsOf = (match: (a: Json) => boolean) => b.buffs.filter(match).flatMap((a: Json) => a.bands)
+  return {
+    durationMs: b.fight.durationMs || 0,
+    casts: b.casts,
+    buffs: b.buffs.filter((a: Json) => isCooldownBuff(b, a)),
+    abilityNames: b.abilityNames ?? {},
+    lust: bandsOf((a) => a.id in LUST_IDS),
+    potion: bandsOf(isPotion),
+  }
+}
+
+function windowText(w: CooldownWindow | undefined, potion: boolean): string {
+  if (!w) return '-'
+  const overlap = []
+  if (w.lustMs) overlap.push(`블러드 ${secText(w.lustMs)}`)
+  if (w.potionMs && !potion) overlap.push(`물약 ${secText(w.potionMs)}`)
+  const span = `${fmtTime(w.start)}${w.prepull ? '(전투 전)' : ''}~${fmtTime(w.end)}`
+  return `${span}, 시전 ${w.casts.length}회` + (overlap.length ? `, 겹침: ${overlap.join('·')}` : '')
+}
+
+/** 쿨기 구간마다 안에서 쓴 스킬의 횟수와 순서. n번째 구간끼리 나란히 놓는다 */
+function windowSection(logs: ExportLog[], names: Names): string {
+  const roles = logs.map((l) => l.role)
+  const out = ['\n### 쿨기 구간 안의 시전']
+  const groups = cooldownWindows(logs.map((l) => windowLog(l.bundle)))
+  if (!groups.length) out.push('\n조건에 맞는 쿨기 구간 없음')
+  for (const g of groups) {
+    const owner = logs.find((_, i) => g.windows[i].length)!.bundle
+    const buff = owner.buffs.find((a: Json) => a.id === g.buffId)
+    out.push(`\n#### ${names.get(owner, g.buffId, buff?.name)} (${g.buffId})\n`)
+    const nth = Array.from({ length: Math.max(...g.windows.map((w) => w.length)) }, (_, i) => i)
+    out.push(table(['구간', ...roles], nth.map((n) => [n + 1, ...g.windows.map((w) => windowText(w[n], isPotion(buff ?? {})))])))
+
+    // 구간별 횟수: 로그가 달라도 스킬 ID 로 맞춘다
+    const ids = new Map<number | null, Json>()
+    g.windows.forEach((ws, i) => ws.forEach((w) => w.casts.forEach((c) => ids.has(c.id) || ids.set(c.id, logs[i].bundle))))
+    const count = (w: CooldownWindow | undefined, id: number | null) => (w ? w.casts.filter((c) => c.id === id).length : '-')
+    const total = (id: number | null) => sum(g.windows.flat().map((w) => Number(count(w, id))))
+    if (ids.size) {
+      out.push('\n구간별 횟수\n')
+      out.push(
+        table(
+          ['스킬', ...nth.flatMap((n) => roles.map((r) => (logs.length > 1 ? `${n + 1} ${r}` : `${n + 1}`)))],
+          [...ids]
+            .sort(([x], [y]) => total(y) - total(x))
+            .map(([id, b]) => [names.get(b, id), ...nth.flatMap((n) => g.windows.map((ws) => count(ws[n], id)))]),
+        ),
+      )
+      out.push('\n시전 순서 (×n 은 연속 사용)\n')
+      for (const n of nth) {
+        g.windows.forEach((ws, i) => {
+          if (!ws[n]) return
+          const order = collapseRepeats(ws[n].casts.map((c) => c.id))
+            .map((c) => names.get(logs[i].bundle, c.id) + (c.n > 1 ? `×${c.n}` : ''))
+            .join(' > ')
+          out.push(`- ${n + 1}${logs.length > 1 ? ` ${roles[i]}` : ''}: ${order || '시전 없음'}`)
+        })
+      }
+    }
+  }
+  return out.join('\n')
+}
 
 const gapsOf = (b: Json): CastGapSummary =>
   castGaps(b.castEvents ?? [], b.buffs, b.deaths.map((d: Json) => d.t), b.fight.durationMs || 0)
@@ -288,7 +363,8 @@ export function render(logs: ExportLog[], metric = 'dps', sections?: string[] | 
           "이 자료의 피해·DPS(스킬별 표 포함)도 이미 뺀 값이고, 뺀 양은 비교 조건의 '증강 기여분'에 적었습니다. " +
           '마력 주입 같은 다른 외부 버프는 빼지 않습니다.'
         : '') +
-      (secs.includes('activity') ? GAP_GUIDE : ''),
+      (secs.includes('activity') ? GAP_GUIDE : '') +
+      (secs.includes('windows') ? WINDOW_GUIDE : ''),
   )
 
   out.push('\n## 비교 조건\n')
@@ -446,6 +522,7 @@ function comparison(logs: ExportLog[], names: Names, metric: string, secs: strin
 
   if (secs.includes('cooldowns')) out.push(cooldownTable(logs, names))
   if (secs.includes('activity')) out.push(activitySection(logs, names))
+  if (secs.includes('windows')) out.push(windowSection(logs, names))
 
   if (secs.includes('buffs')) {
     out.push('\n### 내 버프 가동률 비교 (내가 건 버프)\n')
@@ -707,6 +784,7 @@ function playerSection(log: ExportLog, names: Names, metric: string, secs: strin
 
   if (secs.includes('cooldowns') && !compare) out.push(cooldownTable([log], names))
   if (secs.includes('activity') && !compare) out.push(activitySection([log], names))
+  if (secs.includes('windows') && !compare) out.push(windowSection([log], names))
 
   if (secs.includes('buffs')) {
     if (!compare) {
@@ -724,7 +802,7 @@ function playerSection(log: ExportLog, names: Names, metric: string, secs: strin
     const majors: Record<number, string> = { ...LUST_IDS, ...MAJOR_EXTERNAL_IDS }
     const cds = b.buffs.filter(
       (a: Json) =>
-        (a.origin === 'self' && a.uses > 0 && a.uses <= COOLDOWN_MAX_USES && uptime(b, a) <= COOLDOWN_MAX_UPTIME) ||
+        isCooldownBuff(b, a) ||
         a.id in majors ||
         isPotion(a),
     )

@@ -7,6 +7,7 @@ const SECTIONS: { key: string; label: string; hint: string }[] = [
   { key: 'cooldowns', label: '쿨기 사용 시점', hint: '분당 2회 이하로 쓴 스킬의 횟수·평균 간격·사용 시각' },
   { key: 'activity', label: '시전 공백·취소', hint: '시전하지 않은 시간(추정)과 가장 긴 공백, 시작했지만 완료하지 않은 시전' },
   { key: 'buffs', label: '버프 가동', hint: '내가 건 버프 가동률, 블러드·물약 등 쿨기형 버프 구간' },
+  { key: 'windows', label: '쿨기 구간 안의 시전', hint: '쿨기가 켜진 동안 쓴 스킬의 횟수와 순서, 블러드·물약과 겹친 시간' },
   { key: 'deaths', label: '사망', hint: '죽은 시각과 원인' },
   { key: 'gear', label: '장비·특성·스탯', hint: '장비·스탯 비교, 특성 가져오기 코드, 공대 구성' },
   { key: 'casts', label: '전체 시전 순서', hint: '가장 길다. 사이클 분석에 필요' },
